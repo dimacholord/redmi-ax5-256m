@@ -1,4 +1,4 @@
-name: Build LiBwrt Xiaomi AX5 (256MB)
+name: Build LiBwrt 25.12 Xiaomi AX5 (256MB)
 
 on:
   workflow_dispatch:
@@ -24,9 +24,9 @@ jobs:
           gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
           python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Clone LiBwrt source (Kernel 6.6 / 24.10)
+      - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
         run: |
-          git clone --depth 1 -b main --single-branch https://github.com openwrt
+          git clone --depth 1 -b 25.12-nss --single-branch https://github.com/LiBwrt/LibWrt.git openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -92,7 +92,7 @@ jobs:
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX5-256MB-LiBwrt
+          name: Redmi-AX5-256MB-LiBwrt-25.12
           path: |
             openwrt/bin/targets/qualcommax/ipq60xx/*xiaomi_ax1800*
           retention-days: 14
