@@ -3,6 +3,11 @@ name: Build LiBwrt 25.12 Xiaomi AX5 (256MB + AWG 3.1)
 on:
   workflow_dispatch:
 
+env:
+  LIBWRT_HOST: https://github.com
+  LIBWRT_PATH: LiBwrt/LibWrt.git
+  AWG_PATH: 2Grey/awg-openwrt.git
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -25,14 +30,14 @@ jobs:
 
       - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
         run: |
-          git clone --depth 1 -b 25.12-nss --single-branch https://github.com/LiBwrt/LibWrt.git openwrt
+          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
       - name: Add AmneziaWG 3.1 packages
         run: |
-          git clone --depth 1 https://github.com /tmp/awg
+          git clone --depth 1 "${LIBWRT_HOST}/${AWG_PATH}" /tmp/awg
           rm -rf openwrt/feeds/packages/net/amneziawg-tools
           rm -rf openwrt/feeds/luci/protocols/luci-proto-amneziawg
           rm -rf openwrt/package/kernel/amneziawg
