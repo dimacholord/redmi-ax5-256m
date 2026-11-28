@@ -21,11 +21,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk \
           gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
-          python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
+          python3-distutils python3-setuptools rsync unzip zlib1g-dev 
+          file wget
 
       - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
-        run: |
-          git clone --depth 1 -b 25.12-nss --single-branch https://github.com openwrt
+        run: | 
+        git clone --depth 1 -b 25.12-nss --single-branch https://github.com/LiBwrt/LibWrt.git 
+        openwrt
+
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -50,26 +53,18 @@ jobs:
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq60xx=y
           CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
-
-          # Профиль памяти строго 256 МБ (критично для Redmi AX5 без перепайки)
           CONFIG_IPQ_MEM_PROFILE_256=y
           # CONFIG_IPQ_MEM_PROFILE_512 is not set
           # CONFIG_IPQ_MEM_PROFILE_1024 is not set
           CONFIG_ATH11K_MEM_PROFILE_256M=y
           # CONFIG_ATH11K_MEM_PROFILE_512M is not set
           # CONFIG_ATH11K_MEM_PROFILE_1G is not set
-
-          # Сжатие ОЗУ и веб-интерфейс LuCI
           CONFIG_PACKAGE_zram-swap=y
           CONFIG_PACKAGE_luci=y
           CONFIG_PACKAGE_luci-ssl=y
-
-          # AmneziaWG 3.1 в ядре + веб-интерфейс LuCI
           CONFIG_PACKAGE_kmod-amneziawg=y
           CONFIG_PACKAGE_amneziawg-tools=y
           CONFIG_PACKAGE_luci-proto-amneziawg=y
-
-          # Зависимости для Podkop (Sing-box / VLESS) и zapret2 (NFQUEUE)
           CONFIG_PACKAGE_curl=y
           CONFIG_PACKAGE_ca-bundle=y
           CONFIG_PACKAGE_ca-certificates=y
@@ -87,16 +82,12 @@ jobs:
           CONFIG_PACKAGE_unzip=y
           CONFIG_PACKAGE_less=y
           EOF
-
           yes "" | make oldconfig
-          # Повторная принудительная фиксация профиля 256MB
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_512M=y/# CONFIG_ATH11K_MEM_PROFILE_512M is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
           yes "" | make oldconfig
-
-          # Автоматическое принятие параметров по умолчанию для новых опций ядра 6.12
           echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/config-6.12
           echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/ipq60xx/config-default 2>/dev/null || true
 
