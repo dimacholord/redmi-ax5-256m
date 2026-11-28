@@ -1,4 +1,4 @@
-name: Build LiBwrt 25.12 Xiaomi AX5 (256MB)
+name: Build LiBwrt 25.12 Xiaomi AX5 (256MB + AWG 3.1)
 
 on:
   workflow_dispatch:
@@ -15,7 +15,6 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
           sudo apt-get clean
-          df -h
 
       - name: Install build dependencies
         run: |
@@ -26,12 +25,25 @@ jobs:
 
       - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
         run: |
-          git clone --depth 1 -b 25.12-nss --single-branch https://github.com/LiBwrt/LibWrt.git openwrt
+          git clone --depth 1 -b 25.12-nss --single-branch https://github.com openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB + Podkop/Zapret deps)
+      - name: Add AmneziaWG 3.1 packages
+        run: |
+          git clone --depth 1 https://github.com /tmp/awg
+          rm -rf openwrt/feeds/packages/net/amneziawg-tools
+          rm -rf openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          rm -rf openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/kmod-amneziawg openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/amneziawg-tools openwrt/feeds/packages/net/amneziawg-tools
+          cp -r /tmp/awg/luci-proto-amneziawg openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          cd openwrt
+          ./scripts/feeds update -i
+          ./scripts/feeds install -a
+
+      - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB + AWG 3.1 + Podkop/Zapret2)
         run: |
           cd openwrt
           cat << 'EOF' > .config
@@ -52,7 +64,12 @@ jobs:
           CONFIG_PACKAGE_luci=y
           CONFIG_PACKAGE_luci-ssl=y
 
-          # Зависимости для Podkop (Sing-box / TPROXY / DNS) и zapret2 (NFQUEUE)
+          # AmneziaWG 3.1 в ядре + веб-интерфейс LuCI
+          CONFIG_PACKAGE_kmod-amneziawg=y
+          CONFIG_PACKAGE_amneziawg-tools=y
+          CONFIG_PACKAGE_luci-proto-amneziawg=y
+
+          # Зависимости для Podkop (Sing-box / VLESS) и zapret2 (NFQUEUE)
           CONFIG_PACKAGE_curl=y
           CONFIG_PACKAGE_ca-bundle=y
           CONFIG_PACKAGE_ca-certificates=y
@@ -68,15 +85,20 @@ jobs:
           CONFIG_PACKAGE_iptables-nft=y
           CONFIG_PACKAGE_nftables-json=y
           CONFIG_PACKAGE_unzip=y
+          CONFIG_PACKAGE_less=y
           EOF
 
-          make defconfig
-          # Повторная принудительная фиксация профиля 256MB после defconfig
+          yes "" | make oldconfig
+          # Повторная принудительная фиксация профиля 256MB
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_512M=y/# CONFIG_ATH11K_MEM_PROFILE_512M is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
-          make defconfig
+          yes "" | make oldconfig
+
+          # Автоматическое принятие параметров по умолчанию для новых опций ядра 6.12
+          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/config-6.12
+          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/ipq60xx/config-default 2>/dev/null || true
 
       - name: Download packages
         run: |
@@ -87,12 +109,12 @@ jobs:
       - name: Compile firmware
         run: |
           cd openwrt
-          make -j$(nproc) || make -j1 V=s
+          yes "" | make -j$(nproc) || yes "" | make -j1 V=s
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX5-256MB-LiBwrt-25.12
+          name: Redmi-AX5-256MB-LiBwrt-25.12-AWG3.1
           path: |
             openwrt/bin/targets/qualcommax/ipq60xx/*xiaomi_ax1800*
           retention-days: 14
