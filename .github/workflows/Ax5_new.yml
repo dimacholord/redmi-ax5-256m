@@ -1,0 +1,201 @@
+name: Build LiBwrt 25.12 Xiaomi AX5 (256MB All-In-One + AWG 3.1 + Podkop + Zapret2)
+
+on:
+  workflow_dispatch:
+
+env:
+  LIBWRT_HOST: https://github.com
+  LIBWRT_PATH: LiBwrt/LibWrt.git
+  AWG_PATH: 2Grey/awg-openwrt.git
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo apt-get clean
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+          gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
+          python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
+
+      - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
+        run: |
+          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add AmneziaWG 3.1 packages
+        run: |
+          git clone --depth 1 "${LIBWRT_HOST}/${AWG_PATH}" /tmp/awg
+          rm -rf openwrt/feeds/packages/net/amneziawg-tools
+          rm -rf openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          rm -rf openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/kmod-amneziawg openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/amneziawg-tools openwrt/feeds/packages/net/amneziawg-tools
+          cp -r /tmp/awg/luci-proto-amneziawg openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          cd openwrt
+          ./scripts/feeds update -i
+          ./scripts/feeds install -a
+
+      - name: Embed auto-optimization (ZRAM, firewall, sysctl) & setup-bypass script
+        run: |
+          mkdir -p openwrt/files/etc/uci-defaults
+          mkdir -p openwrt/files/usr/bin
+
+          cat << 'EOF' > openwrt/files/etc/uci-defaults/99-optimize-ax5
+          #!/bin/sh
+          # 1. Отключение flow_offloading для работы zapret2
+          uci set firewall.@defaults.flow_offloading='0'
+          uci set firewall.@defaults.flow_offloading_hw='0'
+          uci commit firewall
+
+          # 2. Настройка ZRAM (160 МБ zstd) и урезание логов в ОЗУ
+          uci set system.@system.zram_size_mb='160'
+          uci set system.@system.zram_comp_algo='zstd'
+          uci set system.@system.log_size='8'
+          uci set system.@system.conloglevel='4'
+          uci set system.@system.cronloglevel='9'
+          uci commit system
+
+          # 3. Отключение логирования DNS-запросов
+          uci set dhcp.@dnsmasq.logqueries='0'
+          uci commit dhcp
+
+          # 4. Отключение лишних фоновых служб
+          /etc/init.d/odhcpd stop 2>/dev/null
+          /etc/init.d/odhcpd disable 2>/dev/null
+
+          # 5. Оптимизация виртуальной памяти под ZRAM
+          grep -q "vm.swappiness=100" /etc/sysctl.conf || cat << 'SYSCTL' >> /etc/sysctl.conf
+          vm.swappiness=100
+          vm.vfs_cache_pressure=200
+          vm.page-cluster=0
+          SYSCTL
+
+          exit 0
+          EOF
+          chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
+
+          cat << 'EOF' > openwrt/files/usr/bin/setup-bypass
+          #!/bin/sh
+          RAW_HOST="https://githubusercontent.com"
+          PODKOP_PATH="itdoginfo/podkop/refs/heads/main/install.sh"
+          API_HOST="https://github.com"
+
+          echo "=== 1. Установка Podkop (Sing-box / VLESS / XHTTP / Reality) ==="
+          wget -O /tmp/podkop-install.sh "${RAW_HOST}/${PODKOP_PATH}" && sh /tmp/podkop-install.sh
+
+          echo "=== 2. Скачивание и запуск установщика zapret2 ==="
+          cd /tmp
+          ZAPRET_URL=$(curl -s "${API_HOST}/repos/bol-van/zapret2/releases/latest" | grep "browser_download_url.*openwrt-embedded.tar.gz" | cut -d '"' -f 4 | head -n 1)
+          if [ -z "$ZAPRET_URL" ]; then
+            ZAPRET_URL=$(curl -s "${API_HOST}/repos/bol-van/zapret/releases/latest" | grep "browser_download_url.*openwrt-embedded.tar.gz" | cut -d '"' -f 4 | head -n 1)
+          fi
+          wget -O zapret.tar.gz "$ZAPRET_URL"
+          tar -xzf zapret.tar.gz
+          cd zapret-*
+          ./install_easy.sh
+          EOF
+          chmod +x openwrt/files/usr/bin/setup-bypass
+
+      - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean + Modern Stack)
+        run: |
+          cd openwrt
+          cat << 'EOF' > .config
+          CONFIG_TARGET_qualcommax=y
+          CONFIG_TARGET_qualcommax_ipq60xx=y
+          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
+
+          # Жесткая фиксация профиля 256 МБ ОЗУ (критично для неперепаянного AX5)
+          CONFIG_IPQ_MEM_PROFILE_256=y
+          # CONFIG_IPQ_MEM_PROFILE_512 is not set
+          # CONFIG_IPQ_MEM_PROFILE_1024 is not set
+          CONFIG_ATH11K_MEM_PROFILE_256M=y
+          # CONFIG_ATH11K_MEM_PROFILE_512M is not set
+          # CONFIG_ATH11K_MEM_PROFILE_1G is not set
+
+          # Сжатие ОЗУ (ZRAM) и веб-интерфейс LuCI с HTTPS
+          CONFIG_PACKAGE_zram-swap=y
+          CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_luci-ssl=y
+
+          # AmneziaWG 3.1 в ядре + веб-интерфейс
+          CONFIG_PACKAGE_kmod-amneziawg=y
+          CONFIG_PACKAGE_amneziawg-tools=y
+          CONFIG_PACKAGE_luci-proto-amneziawg=y
+
+          # Полная база под Podkop / Sing-box (VLESS + XHTTP + Reality)
+          CONFIG_PACKAGE_dnsmasq-full=y
+          # CONFIG_PACKAGE_dnsmasq is not set
+          CONFIG_PACKAGE_kmod-tun=y
+          CONFIG_PACKAGE_kmod-nft-tproxy=y
+          CONFIG_PACKAGE_kmod-nft-socket=y
+          CONFIG_PACKAGE_kmod-inet-diag=y
+          CONFIG_PACKAGE_kmod-netlink-diag=y
+          CONFIG_PACKAGE_coreutils-base64=y
+          CONFIG_PACKAGE_curl=y
+          CONFIG_PACKAGE_ca-bundle=y
+          CONFIG_PACKAGE_ca-certificates=y
+
+          # Полная нативная база под zapret2 (nfqws2 + LuaJIT)
+          CONFIG_PACKAGE_kmod-nft-queue=y
+          CONFIG_PACKAGE_libnetfilter-queue=y
+          CONFIG_PACKAGE_libcap=y
+          CONFIG_PACKAGE_zlib=y
+          CONFIG_PACKAGE_luajit=y
+          CONFIG_PACKAGE_unzip=y
+          CONFIG_PACKAGE_less=y
+
+          # Вырезаем устаревший и ненужный балласт (USB, IPv6, старый iptables/ipset, отладка)
+          # CONFIG_KERNEL_KALLSYMS is not set
+          # CONFIG_KERNEL_DEBUG_INFO is not set
+          # CONFIG_IPV6 is not set
+          # CONFIG_PACKAGE_odhcpd-ipv6only is not set
+          # CONFIG_PACKAGE_kmod-usb-core is not set
+          # CONFIG_PACKAGE_kmod-usb2 is not set
+          # CONFIG_PACKAGE_kmod-usb3 is not set
+          # CONFIG_PACKAGE_kmod-usb-storage is not set
+          # CONFIG_PACKAGE_ipset is not set
+          # CONFIG_PACKAGE_kmod-ipt-ipset is not set
+          # CONFIG_PACKAGE_iptables-nft is not set
+          EOF
+
+          yes "" | make oldconfig
+          sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
+          sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set\nCONFIG_IPQ_MEM_PROFILE_256=y/g' .config
+          sed -i 's/CONFIG_ATH11K_MEM_PROFILE_512M=y/# CONFIG_ATH11K_MEM_PROFILE_512M is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
+          sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set\nCONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
+          yes "" | make oldconfig
+
+          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/config-6.12
+          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/qualcommax/ipq60xx/config-default 2>/dev/null || true
+
+      - name: Download packages
+        run: |
+          cd openwrt
+          make download -j$(nproc)
+          find dl -size -1024c -exec ls -l {} \; -exec rm -f {} \;
+
+      - name: Compile firmware
+        run: |
+          cd openwrt
+          yes "" | make -j$(nproc) || yes "" | make -j1 V=s
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Redmi-AX5-256MB-LiBwrt-25.12-AllInOne
+          path: |
+            openwrt/bin/targets/qualcommax/ipq60xx/*xiaomi_ax1800*
+          retention-days: 14
