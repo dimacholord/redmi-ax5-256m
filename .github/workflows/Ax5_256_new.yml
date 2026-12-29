@@ -168,9 +168,10 @@ jobs:
           	option online_wallpaper 'none'
           EOF_ARGON
 
+          sed -i '/exit 0/i (sleep 20 && /etc/init.d/zerotier restart) &' /etc/rc.local
 
-          /etc/init.d/zerotier disable 2>/dev/null
           /etc/init.d/sysctl restart 2>/dev/null
+          
           # Включение балансировки прерываний по 4 ядрам и настройки Watchcat (пинг 77.88.8.8)
           /etc/init.d/irqbalance enable 2>/dev/null
           /etc/init.d/irqbalance start 2>/dev/null
