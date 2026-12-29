@@ -306,7 +306,6 @@ jobs:
           cat << 'EOF' > .config
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq60xx=y
-          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_redmi-ax5=y
           CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
 
 
