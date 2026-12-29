@@ -90,6 +90,12 @@ jobs:
           sed -i '/exit 0/i (sleep 45 && /usr/bin/auto-zapret) &' /etc/rc.local
           mkdir -p /etc/crontabs
           echo "*/15 * * * * /usr/bin/auto-zapret" >> /etc/crontabs/root
+          
+          # Очистка кэша ОЗУ раз в 6 часов, запуск cron и авторебут при сбоях
+          echo "0 */6 * * * sync && echo 3 > /proc/sys/vm/drop_caches" >> /etc/crontabs/root
+          /etc/init.d/cron enable
+          /etc/init.d/cron restart
+          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
 
           # Кнопки в веб-интерфейсе LuCI (Система -> Пользовательские команды)
           uci add luci command
@@ -134,6 +140,8 @@ jobs:
           91.105.192.0/23
           149.154.160.0/20
           185.76.151.0/24
+          95.161.64.0/20
+          5.28.192.0/18
           EOF
 
           # 4. Скрипт настройки YouTube + Telegram в zapret2
