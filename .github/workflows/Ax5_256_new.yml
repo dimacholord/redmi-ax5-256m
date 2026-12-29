@@ -59,6 +59,7 @@ jobs:
           done
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g' {} +
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g' {} +
+          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/generic/config-6.12
 
       - name: Embed system optimization, DoH & Zapret2/Podkop helpers
         run: |
@@ -446,7 +447,8 @@ jobs:
       - name: Compile firmware
         run: |
           cd openwrt
-          yes "" | make -j$(nproc) || yes "" | make -j1 V=s
+          make -j$(nproc) </dev/null || make -j1 V=s </dev/null
+
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
