@@ -307,6 +307,7 @@ jobs:
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq60xx=y
           CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_redmi-ax5=y
+          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
 
 
           # Профиль 256 МБ ОЗУ
@@ -403,7 +404,9 @@ jobs:
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX5-256MB-LiBwrt-25.12-AllInOne-YT-TG
+          name: Redmi-AX5-256MB-LiBwrt-25.12-FullWebUI
           path: |
-            openwrt/bin/targets/qualcommax/ipq60xx/*xiaomi_redmi-ax5*
+            openwrt/bin/targets/qualcommax/ipq60xx/*.ubi
+            openwrt/bin/targets/qualcommax/ipq60xx/*.bin
+            openwrt/bin/targets/qualcommax/ipq60xx/*.manifest
           retention-days: 14
