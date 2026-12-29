@@ -110,7 +110,12 @@ jobs:
           uci add luci command
           uci set luci.@command[-1].name='4. QUIC: Включить'
           uci set luci.@command[-1].command='/usr/bin/toggle-quic on'
+          uci add luci command
+          uci set luci.@command[-1].name='5. Обновить списки доменов и IP в zapret2'
+          uci set luci.@command[-1].command='/usr/bin/apply-yt-tg-zapret'
+
           uci commit luci
+
           
           /etc/init.d/openvpn disable 2>/dev/null
           /etc/init.d/zerotier disable 2>/dev/null
@@ -130,8 +135,22 @@ jobs:
           ggpht.com
           ://ggpht.com
           ://googleapis.com
+          https://googleapis.com
+          gstatic.com
           youtube-nocookie.com
           yt.be
+          discord.com
+          discordapp.com
+          discordapp.net
+          discord.gg
+          discord.media
+          whatsapp.com
+          whatsapp.net
+          instagram.com
+          cdninstagram.com
+          facebook.com
+          fbcdn.net
+          rutracker.org
           EOF
 
           # 3. Список IP-подсетей Telegram
@@ -160,6 +179,11 @@ jobs:
           fi
           mkdir -p "$ZAPRET_DIR/ipset"
           cp /etc/zapret-youtube.list "$ZAPRET_DIR/ipset/zapret-hosts-user.txt"
+          
+          RAW_SUB="raw."
+          curl -fsSL "https://${RAW_SUB}https://githubusercontent.com" >> "$ZAPRET_DIR/ipset/zapret-hosts-user.txt" 2>/dev/null
+          command -v conntrack >/dev/null 2>&1 && conntrack -F 2>/dev/null
+
           cp /etc/zapret-telegram.list "$ZAPRET_DIR/ipset/zapret-hosts-user-ip.txt"
           sed -i 's/^NFQWS_PORTS_TCP=.*/NFQWS_PORTS_TCP=80,443,5222/' "$ZAPRET_DIR/config"
           sed -i 's/^NFQWS_PORTS_UDP=.*/NFQWS_PORTS_UDP=443,596-599,1400,3478,50000-65535/' "$ZAPRET_DIR/config"
