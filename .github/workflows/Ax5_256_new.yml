@@ -113,7 +113,8 @@ jobs:
           uci set https-dns-proxy.config.update_dnsmasq_config='*'
           uci set https-dns-proxy.config.heartbeat_domain='ya.ru'
           uci commit https-dns-proxy
-
+          
+          grep -q "disable_ipv6=1" /etc/sysctl.conf || printf "\nnet.ipv6.conf.all.disable_ipv6=1\nnet.ipv6.conf.default.disable_ipv6=1\n" >> /etc/sysctl.conf
           grep -q "vm.swappiness=100" /etc/sysctl.conf || printf "\nvm.swappiness=100\nvm.vfs_cache_pressure=200\nvm.page-cluster=0\nvm.min_free_kbytes=12288\n" >> /etc/sysctl.conf
           grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf
           grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
@@ -391,8 +392,8 @@ jobs:
           CONFIG_PACKAGE_luajit=y
           CONFIG_PACKAGE_unzip=y
 
-          # CONFIG_IPV6 is not set
-          # CONFIG_KERNEL_IPV6 is not set
+          CONFIG_IPV6=y
+          CONFIG_KERNEL_IPV6=y
           # CONFIG_PACKAGE_odhcp6c is not set
           # CONFIG_PACKAGE_odhcpd-ipv6only is not set
           # CONFIG_PACKAGE_luci-proto-ipv6 is not set
