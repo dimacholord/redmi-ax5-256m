@@ -151,6 +151,22 @@ jobs:
           uci set luci.@command[-1].command='/usr/bin/apply-yt-tg-zapret'
           uci commit luci
 
+          # Настройка темы Argon (тёмный/авто режим и эффект матового стекла)
+          uci set luci.main.mediaurlbase='/luci-static/argon'
+          uci commit luci
+          cat << 'EOF_ARGON' > /etc/config/argon
+          config global
+          	option primary '#5e72e4'
+          	option dark_primary '#483d8b'
+          	option blur '10'
+          	option blur_dark '10'
+          	option transparency '0.5'
+          	option transparency_dark '0.5'
+          	option mode 'normal'
+          	option online_wallpaper 'none'
+          EOF_ARGON
+
+
           /etc/init.d/zerotier disable 2>/dev/null
           /etc/init.d/sysctl restart 2>/dev/null
 
@@ -303,7 +319,15 @@ jobs:
 
           CONFIG_PACKAGE_zram-swap=y
           CONFIG_PACKAGE_luci=y
-          CONFIG_PACKAGE_luci-ssl=y
+          # Быстрый веб-сервер Nginx вместо uhttpd + современная тема Argon
+          CONFIG_PACKAGE_luci-nginx=y
+          CONFIG_PACKAGE_nginx-ssl=y
+          # CONFIG_PACKAGE_luci-ssl is not set
+          # CONFIG_PACKAGE_uhttpd is not set
+          CONFIG_PACKAGE_luci-theme-argon=y
+          CONFIG_PACKAGE_luci-app-argon-config=y
+          CONFIG_PACKAGE_luci-i18n-argon-config-ru=y
+
           CONFIG_PACKAGE_luci-i18n-base-ru=y
           CONFIG_PACKAGE_luci-app-commands=y
           CONFIG_PACKAGE_luci-i18n-commands-ru=y
