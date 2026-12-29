@@ -111,6 +111,11 @@ jobs:
           uci set luci.@command[-1].name='4. QUIC: Включить'
           uci set luci.@command[-1].command='/usr/bin/toggle-quic on'
           uci commit luci
+          
+          /etc/init.d/openvpn disable 2>/dev/null
+          /etc/init.d/zerotier disable 2>/dev/null
+          grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
+          /etc/init.d/sysctl restart 2>/dev/null
 
           exit 0
           EOF
