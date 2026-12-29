@@ -319,6 +319,8 @@ jobs:
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq60xx=y
           CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
+          CONFIG_CCACHE=y
+
 
           CONFIG_IPQ_MEM_PROFILE_256=y
           # CONFIG_IPQ_MEM_PROFILE_512 is not set
@@ -428,6 +430,17 @@ jobs:
           cd openwrt
           make download -j$(nproc)
           find dl -size -1024c -exec ls -l {} \; -exec rm -f {} \;
+          
+      - name: Cache OpenWrt build tools and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            openwrt/staging_dir/host
+            openwrt/staging_dir/hostpkg
+            openwrt/.ccache
+          key: libwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256_new.yml') }}
+          restore-keys: |
+            libwrt-25.12-ax5-
 
       - name: Compile firmware
         run: |
