@@ -30,7 +30,7 @@ jobs:
 
       - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
         run: |
-          git clone --depth 1 -b 25.12 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -191,11 +191,16 @@ jobs:
           }
           EOF_TTL
 
+          uci set wireless.radio0.disabled='0' 2>/dev/null
+          uci set wireless.radio1.disabled='0' 2>/dev/null
+          uci commit wireless 2>/dev/null
+
           sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null
           sed -i 's|mirrors.vsean.net/openwrt|downloads.openwrt.org|g' /etc/apk/repositories.d/* /etc/apk/repositories 2>/dev/null
           exit 0
           EOF
           chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
+
 
           cat << 'EOF' > openwrt/files/etc/zapret-youtube.list
           youtube.com
@@ -325,7 +330,6 @@ jobs:
           CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
           CONFIG_CCACHE=y
 
-
           CONFIG_IPQ_MEM_PROFILE_256=y
           # CONFIG_IPQ_MEM_PROFILE_512 is not set
           # CONFIG_IPQ_MEM_PROFILE_1024 is not set
@@ -351,8 +355,12 @@ jobs:
           CONFIG_PACKAGE_conntrack=y
           CONFIG_PACKAGE_ppp-mod-pppoe=y
           CONFIG_PACKAGE_luci-proto-ppp=y
-          
-          # Полноценный Wi-Fi 6 (WPA3 + 802.11k/v/r роуминг), балансировка 4 ядер, автоконтроль WAN и учет трафика
+
+          # Полноценный Wi-Fi 6 (драйверы ath11k-ahb, калибровки AX1800/AX5, WPA3 и 802.11k/v/r роуминг)
+          CONFIG_PACKAGE_kmod-ath11k=y
+          CONFIG_PACKAGE_kmod-ath11k-ahb=y
+          CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
+          CONFIG_PACKAGE_ipq-wifi-xiaomi_ax1800=y
           CONFIG_PACKAGE_wpad-openssl=y
           # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
           # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
@@ -428,6 +436,7 @@ jobs:
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set/g' .config
           sed -i 's/# CONFIG_ATH11K_MEM_PROFILE_256M is not set/CONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
           yes "" | make oldconfig
+
 
       - name: Download packages
         run: |
