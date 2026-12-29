@@ -122,6 +122,16 @@ jobs:
           grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
           /etc/init.d/sysctl restart 2>/dev/null
 
+          # Фиксация TTL = 65 для обхода ограничений при раздаче с телефона
+          mkdir -p /etc/nftables.d
+          cat << 'EOF_TTL' > /etc/nftables.d/ttl.nft
+          chain mangle_postrouting_ttl {
+              type filter hook postrouting priority mangle; policy accept;
+              oifname { "wan", "wwan", "pppoe-wan" } ip ttl set 65
+          }
+          EOF_TTL
+
+
           exit 0
           EOF
           chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
