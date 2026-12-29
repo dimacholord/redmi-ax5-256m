@@ -83,6 +83,7 @@ jobs:
           uci set firewall.@redirect[-1].src_dport='53'
           uci set firewall.@redirect[-1].proto='tcp udp'
           uci set firewall.@redirect[-1].target='DNAT'
+          uci set firewall.@zone[1].mtu_fix='1'
           uci commit firewall
 
           # Отключение QUIC при старте и автоподбор стратегий
@@ -130,7 +131,6 @@ jobs:
               oifname { "wan", "wwan", "pppoe-wan" } ip ttl set 65
           }
           EOF_TTL
-
 
           exit 0
           EOF
