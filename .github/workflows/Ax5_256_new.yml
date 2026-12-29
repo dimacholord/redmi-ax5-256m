@@ -169,6 +169,16 @@ jobs:
 
           /etc/init.d/zerotier disable 2>/dev/null
           /etc/init.d/sysctl restart 2>/dev/null
+          # Включение балансировки прерываний по 4 ядрам и настройки Watchcat (пинг 77.88.8.8)
+          /etc/init.d/irqbalance enable 2>/dev/null
+          /etc/init.d/irqbalance start 2>/dev/null
+          uci set watchcat.@watchcat[0].period='6h'
+          uci set watchcat.@watchcat[0].pinghosts='77.88.8.8'
+          uci set watchcat.@watchcat[0].pingperiod='30s'
+          uci set watchcat.@watchcat[0].mode='restart_iface'
+          uci set watchcat.@watchcat[0].interface='wan'
+          uci commit watchcat
+
 
           mkdir -p /etc/nftables.d
           cat << 'EOF_TTL' > /etc/nftables.d/ttl.nft
@@ -335,6 +345,20 @@ jobs:
           CONFIG_PACKAGE_conntrack=y
           CONFIG_PACKAGE_ppp-mod-pppoe=y
           CONFIG_PACKAGE_luci-proto-ppp=y
+          
+          # Полноценный Wi-Fi 6 (WPA3 + 802.11k/v/r роуминг), балансировка 4 ядер, автоконтроль WAN и учет трафика
+          CONFIG_PACKAGE_wpad-openssl=y
+          # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+          # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+          CONFIG_PACKAGE_usteer=y
+          CONFIG_PACKAGE_luci-app-usteer=y
+          CONFIG_PACKAGE_irqbalance=y
+          CONFIG_PACKAGE_watchcat=y
+          CONFIG_PACKAGE_luci-app-watchcat=y
+          CONFIG_PACKAGE_luci-i18n-watchcat-ru=y
+          CONFIG_PACKAGE_nlbwmon=y
+          CONFIG_PACKAGE_luci-app-nlbwmon=y
+          CONFIG_PACKAGE_luci-i18n-nlbwmon-ru=y
 
           CONFIG_PACKAGE_https-dns-proxy=y
           CONFIG_PACKAGE_luci-app-https-dns-proxy=y
