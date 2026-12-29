@@ -30,7 +30,7 @@ jobs:
 
       - name: Clone LiBwrt 25.12-nss source (Kernel 6.12)
         run: |
-          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b 25.12 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
