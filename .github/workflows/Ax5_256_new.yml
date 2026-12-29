@@ -192,6 +192,7 @@ jobs:
           EOF_TTL
 
           sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null
+          sed -i 's|mirrors.vsean.net/openwrt|downloads.openwrt.org|g' /etc/apk/repositories.d/* /etc/apk/repositories 2>/dev/null
           exit 0
           EOF
           chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
