@@ -181,7 +181,13 @@ jobs:
           cp /etc/zapret-youtube.list "$ZAPRET_DIR/ipset/zapret-hosts-user.txt"
           
           RAW_SUB="raw."
-          curl -fsSL "https://${RAW_SUB}https://githubusercontent.com" >> "$ZAPRET_DIR/ipset/zapret-hosts-user.txt" 2>/dev/null
+          LIST_PATH="itdoginfo/allow-domains/main/Russia/inside-raw.lst"
+          DOMAIN="githubusercontent.com"
+          curl -fsSL "https://${RAW_SUB}${DOMAIN}/${LIST_PATH}" >> "$ZAPRET_DIR/ipset/zapret-hosts-user.txt" 2>/dev/null
+
+
+
+
           command -v conntrack >/dev/null 2>&1 && conntrack -F 2>/dev/null
 
           cp /etc/zapret-telegram.list "$ZAPRET_DIR/ipset/zapret-hosts-user-ip.txt"
