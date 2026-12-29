@@ -1,4 +1,4 @@
-name: Build LiBwrt 25.12 Xiaomi AX5 (256MB WiFi6-Fix + AWG 3.1 + ZeroTier + Podkop/Zapret2) NEW
+name: Build LiBwrt 25.12 Xiaomi AX5 (256MB WiFi6-Fix + AWG 3.1 + ZeroTier + Podkop/Zapret2) NEW2
 
 on:
   workflow_dispatch:
@@ -323,10 +323,18 @@ jobs:
       - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
         run: |
           cd openwrt
-          cat << 'EOF' > .config
+          DEVICE_ID=$(grep -E "^define Device/.*(ax1800|ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+          if [ -z "$DEVICE_ID" ]; then
+            echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
+            grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
+            exit 1
+          fi
+          echo "Найден профиль устройства: $DEVICE_ID"
+
+          cat << EOF > .config
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq60xx=y
-          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_xiaomi_ax1800=y
+          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_${DEVICE_ID}=y
           CONFIG_CCACHE=y
 
           CONFIG_IPQ_MEM_PROFILE_256=y
