@@ -5,9 +5,8 @@ on:
 
 env:
   LIBWRT_HOST: https://github.com
-  LIBWRT_PATH: immortalwrt/immortalwrt.git
-
-
+  LIBWRT_PATH: openwrt/openwrt.git
+  
   AWG_PATH: 2Grey/awg-openwrt.git
 
 jobs:
@@ -35,6 +34,8 @@ jobs:
           git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
 
           cd openwrt
+          git clone --depth 1 https://github.com package/luci-theme-argon
+          git clone --depth 1 https://github.com package/luci-app-argon-config
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
