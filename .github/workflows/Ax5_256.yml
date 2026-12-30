@@ -474,7 +474,7 @@ jobs:
        # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
        # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
        # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-dp is not set
+       CONFIG_PACKAGE_kmod-qca-nss-dp=y
        # CONFIG_PACKAGE_kmod-qca-mcs is not set
 
           EOF
