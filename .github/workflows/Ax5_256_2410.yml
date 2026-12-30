@@ -32,7 +32,7 @@ jobs:
 
       - name: Clone Qosmio openwrt-ipq 24.10-nss source
         run: |
-          git clone --depth 1 -b openwrt-24.10 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt || git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
 
           cd openwrt
           ./scripts/feeds update -a
@@ -323,7 +323,8 @@ jobs:
           RAW_SUB="raw."
           RAW_HOST="https://${RAW_SUB}githubusercontent.com"
           PODKOP_PATH="itdoginfo/podkop/refs/heads/main/install.sh"
-          sed -i '/video/d' /etc/opkg/*.conf /etc/opkg/distfeeds.conf 2>/dev/null
+          sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories /etc/opkg/*.conf /etc/opkg/distfeeds.conf 2>/dev/null
+
           wget -O /tmp/podkop-install.sh "${RAW_HOST}/${PODKOP_PATH}" && yes "" | sh /tmp/podkop-install.sh
           EOF
           chmod +x openwrt/files/usr/bin/install-podkop
