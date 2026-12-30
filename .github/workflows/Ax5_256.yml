@@ -62,10 +62,12 @@ jobs:
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
-          for dts in $(find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
-            find target/linux/qualcommax/ -name "ipq6018-256m.dtsi" | grep -q . && sed -i 's/ipq6018-512m\.dtsi/ipq6018-256m.dtsi/g; s/ipq6018-1024m\.dtsi/ipq6018-256m.dtsi/g' "$dts"
-
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*redmi*ax5*.dts*" -o -name "*xiaomi*ax1800*.dts*"); do
+            sed -i 's/0x05500000/0x00100000/g; s/0x01000000/0x00100000/g' "$dts"
+            sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+            sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
+
 
 
 
@@ -326,7 +328,7 @@ jobs:
       - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
         run: |
           cd openwrt
-          DEVICE_ID=$(grep -E "^define Device/xiaomi.*(ax1800|ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+          DEVICE_ID=$(grep -E "^define Device/.*(redmi_ax5|redmi-ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
           if [ -z "$DEVICE_ID" ]; then
             echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
             grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
