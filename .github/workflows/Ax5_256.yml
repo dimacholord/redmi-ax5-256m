@@ -5,7 +5,7 @@ on:
 
 env:
   LIBWRT_HOST: https://github.com
-  LIBWRT_PATH: immortalwrt/immortalwrt.git
+  LIBWRT_PATH: LiBwrt/LibWrt.git
   AWG_PATH: 2Grey/awg-openwrt.git
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
 
       - name: Clone ImmortalWrt openwrt-25.12 source
         run: |
-          git clone --depth 1 -b openwrt-25.12 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -60,6 +60,17 @@ jobs:
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g' {} +
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g' {} +
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
+          find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*" | xargs -r sed -i '/nss@/,/};/d; /qca,nss/d'
+          
+          # Жесткое удаление резерва памяти NSS (103 МБ) из Device Tree для Xiaomi AX1800 / AX5
+          for dts in $(find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+            sed -i '/nss@/,/};/d' "$dts"
+            sed -i '/nss-crypto@/,/};/d' "$dts"
+            sed -i '/qca,nss/d' "$dts"
+          done
+          # Переключение профиля памяти NSS в 256M на случай наличия базовых зависимостей
+          find package/ feeds/ -name "Makefile" -path "*qca-nss*" -exec sed -i 's/NSS_MEM_PROFILE_512/NSS_MEM_PROFILE_256/g; s/NSS_MEM_PROFILE_1G/NSS_MEM_PROFILE_256/g' {} +
+
 
 
       - name: Embed system optimization, DoH & Zapret2/Podkop helpers
@@ -382,6 +393,24 @@ jobs:
           CONFIG_PACKAGE_luci-app-nlbwmon=y
           CONFIG_PACKAGE_luci-i18n-nlbwmon-ru=y
 
+         # Полный стек драйверов и модулей Wi-Fi 6 (802.11ax, WPA3-SAE, 802.11k/v/r)
+         CONFIG_PACKAGE_kmod-cfg80211=y
+         CONFIG_PACKAGE_kmod-mac80211=y
+         CONFIG_PACKAGE_kmod-ath=y
+         CONFIG_PACKAGE_kmod-ath11k=y
+         CONFIG_PACKAGE_kmod-ath11k-ahb=y
+         CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
+         CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
+         CONFIG_PACKAGE_hostapd-common=y
+         CONFIG_PACKAGE_wpad-openssl=y
+         # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+         # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+         CONFIG_PACKAGE_iw=y
+         CONFIG_PACKAGE_iwinfo=y
+         CONFIG_PACKAGE_wireless-regdb=y
+         CONFIG_PACKAGE_usteer=y
+         CONFIG_PACKAGE_luci-app-usteer=y      
+
           CONFIG_PACKAGE_https-dns-proxy=y
           CONFIG_PACKAGE_luci-app-https-dns-proxy=y
           CONFIG_PACKAGE_luci-i18n-https-dns-proxy-ru=y
@@ -420,17 +449,39 @@ jobs:
           # CONFIG_PACKAGE_kmod-ip6tables is not set
           # CONFIG_PACKAGE_openvpn-openssl is not set
           # CONFIG_PACKAGE_luci-app-openvpn is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
           # CONFIG_PACKAGE_kmod-ath11k-pci is not set
           # CONFIG_PACKAGE_kmod-mhi-bus is not set
-                                                                      # CONFIG_KERNEL_KALLSYMS is not set
+          # CONFIG_KERNEL_KALLSYMS is not set
           # CONFIG_KERNEL_DEBUG_INFO is not set
           # CONFIG_PACKAGE_kmod-usb-core is not set
           # CONFIG_PACKAGE_kmod-usb2 is not set
           # CONFIG_PACKAGE_kmod-usb3 is not set
           # CONFIG_PACKAGE_kmod-usb-storage is not set
+             
+      # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
+       # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-igs is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-wifi-meshmgr is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-macsec is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-pptp is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
+       # CONFIG_PACKAGE_kmod-qca-nss-dp is not set
+       # CONFIG_PACKAGE_kmod-qca-mcs is not set
+
           EOF
 
           make defconfig
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-mcs=y/# CONFIG_PACKAGE_kmod-qca-mcs is not set/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' .config
           sed -i 's/# CONFIG_IPQ_MEM_PROFILE_256 is not set/CONFIG_IPQ_MEM_PROFILE_256=y/g' .config
@@ -438,6 +489,7 @@ jobs:
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set/g' .config
           sed -i 's/# CONFIG_ATH11K_MEM_PROFILE_256M is not set/CONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
           yes "" | make oldconfig
+          
 
 
       - name: Download packages
@@ -453,9 +505,10 @@ jobs:
             openwrt/staging_dir/host
             openwrt/staging_dir/hostpkg
             openwrt/.ccache
-          key: immortalwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256.yml') }}
+          key: libwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256.yml') }}
           restore-keys: |
-            immortalwrt-25.12-ax5-
+            libwrt-25.12-ax5-
+
 
       - name: Compile firmware
         run: |
