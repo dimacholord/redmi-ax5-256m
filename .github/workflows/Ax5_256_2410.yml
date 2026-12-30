@@ -67,7 +67,7 @@ jobs:
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
           for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
-            sed -i 's/0x05500000/0x00100000/g; s/0x01000000/0x00100000/g' "$dts"
+            sed -i 's/0x01000000/0x00100000/g; s/0x00400000/0x00100000/g' "$dts"
             sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
@@ -132,6 +132,7 @@ jobs:
           grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf
           grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
           grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
+          grep -q "nf_conntrack_max=" /etc/sysctl.conf || printf "\nnet.netfilter.nf_conntrack_max=8192\nnet.netfilter.nf_conntrack_tcp_timeout_established=3600\n" >> /etc/sysctl.conf
 
           uci add firewall redirect
           uci set firewall.@redirect[-1].name='Intercept-DNS'
@@ -184,6 +185,10 @@ jobs:
           sed -i '/exit 0/i (sleep 20 && /etc/init.d/zerotier restart) &' /etc/rc.local
 
           /etc/init.d/sysctl restart 2>/dev/null
+          uci set nlbwmon.@nlbwmon[0].database_directory='/tmp/nlbw-db'
+          uci set nlbwmon.@nlbwmon[0].commit_interval='24h'
+          uci commit nlbwmon
+
           
           # Включение балансировки прерываний по 4 ядрам и настройки Watchcat (пинг 77.88.8.8)
           /etc/init.d/irqbalance enable 2>/dev/null
@@ -473,6 +478,11 @@ jobs:
           make defconfig
           sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-nss-.*=m/# & is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
+          sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe.*=y/# & is not set/g' .config
+
           sed -i 's/CONFIG_PACKAGE_nss-firmware.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_ath11k-firmware-ipq6018=y/# CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_uhttpd=y/# CONFIG_PACKAGE_uhttpd is not set/g; s/CONFIG_PACKAGE_uhttpd-mod-ubus=y/# CONFIG_PACKAGE_uhttpd-mod-ubus is not set/g' .config
