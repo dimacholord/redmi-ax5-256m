@@ -34,8 +34,11 @@ jobs:
           git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
 
           cd openwrt
-          git clone --depth 1 https://github.com package/luci-theme-argon
-          git clone --depth 1 https://github.com package/luci-app-argon-config
+      
+          ARGON_USER="jerrykuku"
+          git clone --depth 1 "${LIBWRT_HOST}/${ARGON_USER}/luci-theme-argon.git" package/luci-theme-argon
+          git clone --depth 1 "${LIBWRT_HOST}/${ARGON_USER}/luci-app-argon-config.git" package/luci-app-argon-config
+
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
