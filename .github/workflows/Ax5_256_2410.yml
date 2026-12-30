@@ -5,7 +5,8 @@ on:
 
 env:
   LIBWRT_HOST: https://github.com
-  LIBWRT_PATH: openwrt/openwrt.git
+  LIBWRT_PATH: VIKINGYFY/immortalwrt.git
+
   
   AWG_PATH: 2Grey/awg-openwrt.git
 
@@ -31,13 +32,9 @@ jobs:
 
       - name: Clone Qosmio openwrt-ipq 24.10-nss source
         run: |
-          git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b owrt --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
 
           cd openwrt
-      
-          ARGON_USER="jerrykuku"
-          git clone --depth 1 "${LIBWRT_HOST}/${ARGON_USER}/luci-theme-argon.git" package/luci-theme-argon
-          git clone --depth 1 "${LIBWRT_HOST}/${ARGON_USER}/luci-app-argon-config.git" package/luci-app-argon-config
 
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -336,7 +333,9 @@ jobs:
       - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
         run: |
           cd openwrt
-          DEVICE_ID=$(grep -E "^define Device/xiaomi.*(ax1800|ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+          DEVICE_ID=$(grep -E "^define Device/.*redmi_ax5" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+
+          
           if [ -z "$DEVICE_ID" ]; then
             echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
             grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
