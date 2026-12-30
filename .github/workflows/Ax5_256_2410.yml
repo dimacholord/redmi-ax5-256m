@@ -5,7 +5,8 @@ on:
 
 env:
   LIBWRT_HOST: https://github.com
-  LIBWRT_PATH: LiBwrt/LibWrt.git
+  LIBWRT_PATH: immortalwrt/immortalwrt.git
+
 
   AWG_PATH: 2Grey/awg-openwrt.git
 
@@ -31,7 +32,7 @@ jobs:
 
       - name: Clone Qosmio openwrt-ipq 24.10-nss source
         run: |
-          git clone --depth 1 -b 24.10 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt || git clone --depth 1 -b openwrt-24.10 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b openwrt-24.10 --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt || git clone --depth 1 "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
 
           cd openwrt
           ./scripts/feeds update -a
