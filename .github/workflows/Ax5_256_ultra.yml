@@ -61,8 +61,14 @@ jobs:
             sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' "$cfg"
             grep -q "CONFIG_IPQ_MEM_PROFILE_256=y" "$cfg" || echo "CONFIG_IPQ_MEM_PROFILE_256=y" >> "$cfg"
           done
+          
           # В OpenWrt/LiBwrt профиль памяти ath11k задается в package/kernel/mac80211/ath.mk!
-          find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
+          sed -i 's/kmod-nss-wifi-drv//g' target/linux/qualcommax/ipq60xx/target.mk
+          sed -i 's/CONFIG_QCOM_80211AX_PPE=y/# CONFIG_QCOM_80211AX_PPE is not set/g' target/linux/qualcommax/ipq60xx/config-default
+          sed -i 's/CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/g' target/linux/qualcommax/config-6.18
+          find package/ feeds/ -name "ath.mk" -exec sed -i 's/config-\$(call config_package,ath11k) += ATH11K/config-\$(call config_package,ath11k) += ATH11K ATH11K_MEM_PROFILE_256M/g' {} +
+          find package/ feeds/ -name "ath.mk" -exec sed -i '/config ATH11K_NSS_WIFI/,/endef/ s/default y/default n/g; /select PACKAGE_kmod-nss-wifi-drv/d' {} +
+
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
@@ -501,8 +507,11 @@ jobs:
           EOF
 
           make defconfig
-          sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
-          sed -i 's/CONFIG_PACKAGE_kmod-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-nss-.*=m/# & is not set/g' .config
+
+          sed -i 's/CONFIG_ATH11K_NSS_WIFI=y/# CONFIG_ATH11K_NSS_WIFI is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-nss-wifi-drv=y/# CONFIG_PACKAGE_kmod-nss-wifi-drv is not set/g; s/CONFIG_PACKAGE_kmod-nss-wifi-drv=m/# CONFIG_PACKAGE_kmod-nss-wifi-drv is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g; s/CONFIG_PACKAGE_nss-wifi-drv=m/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
+
 
           sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
           sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
