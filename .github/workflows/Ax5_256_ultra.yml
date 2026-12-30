@@ -72,12 +72,15 @@ jobs:
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
-          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*redmi*ax5*.dts*" -o -name "*xiaomi*ax1800*.dts*"); do
+            sed -i 's/ipq6018-nss\.dtsi/ipq6018-ess.dtsi/g' "$dts"
             sed -i 's/0x01000000/0x00100000/g; s/0x00400000/0x00100000/g' "$dts"
             sed -i '/m3_dump@/,/};/ s/status = "okay"/status = "disabled"/g; /q6_etr_dump@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
+
 
 
 
