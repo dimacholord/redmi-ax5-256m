@@ -209,6 +209,29 @@ jobs:
               oifname { "wan", "wwan", "pppoe-wan" } ip ttl set 65
           }
           EOF_TTL
+          
+          # Тихая индикация светодиодов: гаснут в норме, жёлтый горит при обрыве пинга 77.88.8.8
+          cat << 'EOF_LED' > /usr/bin/led-watchdog
+          #!/bin/sh
+          if ping -c 1 -W 3 77.88.8.8 >/dev/null 2>&1; then
+            for led in /sys/class/leds/*; do
+              [ -f "$led/trigger" ] && echo none > "$led/trigger" 2>/dev/null
+              [ -f "$led/brightness" ] && echo 0 > "$led/brightness" 2>/dev/null
+            done
+          else
+            for led in /sys/class/leds/*blue* /sys/class/leds/*green*; do
+              [ -f "$led/brightness" ] && echo 0 > "$led/brightness" 2>/dev/null
+            done
+            for led in /sys/class/leds/*yellow* /sys/class/leds/*amber* /sys/class/leds/*red*; do
+              [ -f "$led/trigger" ] && echo none > "$led/trigger" 2>/dev/null
+              [ -f "$led/brightness" ] && echo 255 > "$led/brightness" 2>/dev/null
+            done
+          fi
+          EOF_LED
+          chmod +x /usr/bin/led-watchdog
+          echo "* * * * * /usr/bin/led-watchdog" >> /etc/crontabs/root
+          /etc/init.d/cron restart
+          /usr/bin/led-watchdog &
 
           [ ! -s /etc/config/wireless ] && rm -f /etc/config/wireless && wifi config 2>/dev/null
           exit 0
