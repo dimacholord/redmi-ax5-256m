@@ -483,7 +483,7 @@ jobs:
 
           sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
           sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
-          sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe\.\*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-usb-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-usb-.*=m/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-fs-vfat=y/# CONFIG_PACKAGE_kmod-fs-vfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-exfat=y/# CONFIG_PACKAGE_kmod-fs-exfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-ntfs.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-nls-.*=y/# & is not set/g' .config
@@ -522,7 +522,7 @@ jobs:
             openwrt/staging_dir/host
             openwrt/staging_dir/hostpkg
             openwrt/.ccache
-          key: qosmio-2410-ax5-${{ hashFiles('.github/workflows/Ax5_256_2410.yml') }}
+          key: qosmio-2410-ax5-${{ hashFiles('.github/workflows/Ax5_256_ultra.yml') }}
           restore-keys: |
             qosmio-2410-ax5-
 
