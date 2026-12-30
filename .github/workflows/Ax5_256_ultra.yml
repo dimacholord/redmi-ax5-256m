@@ -474,7 +474,7 @@ jobs:
           # CONFIG_PACKAGE_kmod-ip6tables is not set
           # CONFIG_PACKAGE_openvpn-openssl is not set
           # CONFIG_PACKAGE_luci-app-openvpn is not set
-          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          CONFIG_PACKAGE_kmod-qca-nss-drv=y
           # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
           # CONFIG_PACKAGE_kmod-ath11k-pci is not set
           # CONFIG_PACKAGE_kmod-mhi-bus is not set
@@ -486,7 +486,7 @@ jobs:
           # CONFIG_PACKAGE_kmod-usb-storage is not set
              
           # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
-          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          CONFIG_PACKAGE_kmod-qca-nss-drv=y
           # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
           # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
           # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
