@@ -374,17 +374,6 @@ jobs:
           CONFIG_PACKAGE_conntrack=y
           CONFIG_PACKAGE_ppp-mod-pppoe=y
           CONFIG_PACKAGE_luci-proto-ppp=y
-
-          # Полноценный Wi-Fi 6 (драйверы ath11k-ahb, калибровки AX1800/AX5, WPA3 и 802.11k/v/r роуминг)
-          CONFIG_PACKAGE_kmod-ath11k=y
-          CONFIG_PACKAGE_kmod-ath11k-ahb=y
-          CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
-          CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
-          CONFIG_PACKAGE_wpad-openssl=y
-          # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
-          # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
-          CONFIG_PACKAGE_usteer=y
-          CONFIG_PACKAGE_luci-app-usteer=y
           CONFIG_PACKAGE_irqbalance=y
           CONFIG_PACKAGE_watchcat=y
           CONFIG_PACKAGE_luci-app-watchcat=y
@@ -460,28 +449,29 @@ jobs:
           # CONFIG_PACKAGE_kmod-usb3 is not set
           # CONFIG_PACKAGE_kmod-usb-storage is not set
              
-      # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
-       # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-igs is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-wifi-meshmgr is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-macsec is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-pptp is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
-       # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
-       CONFIG_PACKAGE_kmod-qca-nss-dp=y
-       # CONFIG_PACKAGE_kmod-qca-mcs is not set
+          # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
+          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-igs is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-wifi-meshmgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-macsec is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-pptp is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
+          CONFIG_PACKAGE_kmod-qca-nss-dp=y
+          # CONFIG_PACKAGE_kmod-qca-mcs is not set
 
           EOF
 
           make defconfig
           sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-qca-mcs=y/# CONFIG_PACKAGE_kmod-qca-mcs is not set/g' .config
+          sed -i 's/# CONFIG_PACKAGE_kmod-qca-nss-dp=y is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g; s/# CONFIG_PACKAGE_kmod-qca-nss-dp is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' .config
           sed -i 's/# CONFIG_IPQ_MEM_PROFILE_256 is not set/CONFIG_IPQ_MEM_PROFILE_256=y/g' .config
