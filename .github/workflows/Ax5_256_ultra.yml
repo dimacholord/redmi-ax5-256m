@@ -1,0 +1,544 @@
+name: Build ImmortalWrt 6.18 Ultra-RAM Xiaomi Redmi AX5 (256MB WiFi6 + Nginx + Argon + AWG 3.1)
+
+on:
+  workflow_dispatch:
+
+env:
+  LIBWRT_HOST: https://github.com
+  LIBWRT_PATH: VIKINGYFY/immortalwrt.git
+
+  
+  AWG_PATH: 2Grey/awg-openwrt.git
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo apt-get clean
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+          gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
+          python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
+
+      - name: Clone Qosmio openwrt-ipq 24.10-nss source
+        run: |
+          git clone --depth 1 -b owrt --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+
+          cd openwrt
+
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add AmneziaWG 3.1 packages
+        run: |
+          git clone --depth 1 "${LIBWRT_HOST}/${AWG_PATH}" /tmp/awg
+          rm -rf openwrt/feeds/packages/net/amneziawg-tools
+          rm -rf openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          rm -rf openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/kmod-amneziawg openwrt/package/kernel/amneziawg
+          cp -r /tmp/awg/amneziawg-tools openwrt/feeds/packages/net/amneziawg-tools
+          cp -r /tmp/awg/luci-proto-amneziawg openwrt/feeds/luci/protocols/luci-proto-amneziawg
+          cd openwrt
+          ./scripts/feeds update -i
+          ./scripts/feeds install -a
+
+      - name: Patch 256MB Memory Profile for Wi-Fi 6 & Free 101MB NSS RAM
+        run: |
+          cd openwrt
+          for cfg in target/linux/qualcommax/config-* target/linux/qualcommax/ipq60xx/config-*; do
+            [ -f "$cfg" ] || continue
+            sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' "$cfg"
+            sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' "$cfg"
+            grep -q "CONFIG_IPQ_MEM_PROFILE_256=y" "$cfg" || echo "CONFIG_IPQ_MEM_PROFILE_256=y" >> "$cfg"
+          done
+          # В OpenWrt/LiBwrt профиль памяти ath11k задается в package/kernel/mac80211/ath.mk!
+          find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
+          for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
+          # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
+          
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+            sed -i 's/0x01000000/0x00100000/g; s/0x00400000/0x00100000/g' "$dts"
+            sed -i '/m3_dump@/,/};/ s/status = "okay"/status = "disabled"/g; /q6_etr_dump@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+            sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+            sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+          done
+
+
+
+
+      - name: Embed system optimization, DoH & Zapret2/Podkop helpers
+        run: |
+          mkdir -p openwrt/files/etc/uci-defaults
+          mkdir -p openwrt/files/usr/bin
+
+          cat << 'EOF' > openwrt/files/etc/uci-defaults/99-optimize-ax5
+          #!/bin/sh
+          uci set firewall.@defaults.flow_offloading='0'
+          uci set firewall.@defaults.flow_offloading_hw='0'
+          uci commit firewall
+
+                    
+          uci set system.@system[0].zram_comp_algo='zstd'
+          uci set system.@system[0].log_size='16'
+          uci set system.@system[0].conloglevel='4'
+          uci set system.@system[0].cronloglevel='9'
+          uci commit system
+          
+          # Принудительный ZRAM 160 МБ (обход лимита 50% ОЗУ в LiBwrt)
+          cat << 'EOF_ZRAM' > /usr/bin/force-zram160
+          #!/bin/sh
+          swapoff /dev/zram0 2>/dev/null
+          echo 1 > /sys/block/zram0/reset
+          echo zstd > /sys/block/zram0/comp_algorithm
+          echo 167772160 > /sys/block/zram0/disksize
+          mkswap /dev/zram0 >/dev/null
+          swapon -p 100 /dev/zram0
+          EOF_ZRAM
+          chmod +x /usr/bin/force-zram160
+          sed -i '/exit 0/i /usr/bin/force-zram160' /etc/rc.local
+
+          uci set dhcp.@dnsmasq[0].logqueries='0'
+          uci set dhcp.@dnsmasq[0].filter_aaaa='1'
+          uci commit dhcp
+
+          while uci -q delete https-dns-proxy.@https-dns-proxy[0]; do :; done
+          uci add https-dns-proxy https-dns-proxy
+          uci set https-dns-proxy.@https-dns-proxy[-1].bootstrap_dns='77.88.8.8,77.88.8.1'
+          uci set https-dns-proxy.@https-dns-proxy[-1].resolver_url='https://common.dot.dns.yandex.net/dns-query'
+          uci set https-dns-proxy.@https-dns-proxy[-1].listen_addr='127.0.0.1'
+          uci set https-dns-proxy.@https-dns-proxy[-1].listen_port='5053'
+
+          uci add https-dns-proxy https-dns-proxy
+          uci set https-dns-proxy.@https-dns-proxy[-1].bootstrap_dns='83.220.169.155,212.109.195.93'
+          uci set https-dns-proxy.@https-dns-proxy[-1].resolver_url='https://dns.comss.one/dns-query'
+          uci set https-dns-proxy.@https-dns-proxy[-1].listen_addr='127.0.0.1'
+          uci set https-dns-proxy.@https-dns-proxy[-1].listen_port='5054'
+
+          uci set https-dns-proxy.config.update_dnsmasq_config='*'
+          uci set https-dns-proxy.config.heartbeat_domain='ya.ru'
+          uci commit https-dns-proxy
+          
+          grep -q "disable_ipv6=1" /etc/sysctl.conf || printf "\nnet.ipv6.conf.all.disable_ipv6=1\nnet.ipv6.conf.default.disable_ipv6=1\n" >> /etc/sysctl.conf
+          grep -q "vm.swappiness=100" /etc/sysctl.conf || printf "\nvm.swappiness=100\nvm.vfs_cache_pressure=200\nvm.page-cluster=0\nvm.min_free_kbytes=12288\n" >> /etc/sysctl.conf
+          grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf
+          grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
+          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
+          grep -q "nf_conntrack_max=" /etc/sysctl.conf || printf "\nnet.netfilter.nf_conntrack_max=8192\nnet.netfilter.nf_conntrack_tcp_timeout_established=3600\n" >> /etc/sysctl.conf
+
+          uci add firewall redirect
+          uci set firewall.@redirect[-1].name='Intercept-DNS'
+          uci set firewall.@redirect[-1].src='lan'
+          uci set firewall.@redirect[-1].src_dport='53'
+          uci set firewall.@redirect[-1].proto='tcp udp'
+          uci set firewall.@redirect[-1].target='DNAT'
+          uci set firewall.@zone[1].mtu_fix='1'
+          uci commit firewall
+
+          /usr/bin/toggle-quic off
+          mkdir -p /etc/crontabs
+          echo "0 */6 * * * sync && echo 3 > /proc/sys/vm/drop_caches" >> /etc/crontabs/root
+          /etc/init.d/cron enable
+          /etc/init.d/cron restart
+
+          uci add luci command
+          uci set luci.@command[-1].name='1. Установить Podkop (Sing-box)'
+          uci set luci.@command[-1].command='/usr/bin/install-podkop'
+          uci add luci command
+          uci set luci.@command[-1].name='2. Автоподбор стратегии Zapret2'
+          uci set luci.@command[-1].command='/usr/bin/auto-zapret'
+          uci add luci command
+          uci set luci.@command[-1].name='3. QUIC: Отключить (для YouTube)'
+          uci set luci.@command[-1].command='/usr/bin/toggle-quic off'
+          uci add luci command
+          uci set luci.@command[-1].name='4. QUIC: Включить'
+          uci set luci.@command[-1].command='/usr/bin/toggle-quic on'
+          uci add luci command
+          uci set luci.@command[-1].name='5. Обновить списки доменов в Zapret2'
+          uci set luci.@command[-1].command='/usr/bin/apply-yt-tg-zapret'
+          uci commit luci
+
+          # Настройка темы Argon (тёмный/авто режим и эффект матового стекла)
+          uci set luci.main.mediaurlbase='/luci-static/argon'
+          uci set luci.main.lang='ru'
+          uci commit luci
+          cat << 'EOF_ARGON' > /etc/config/argon
+          config global
+          	option primary '#5e72e4'
+          	option dark_primary '#483d8b'
+          	option blur '10'
+          	option blur_dark '10'
+          	option transparency '0.5'
+          	option transparency_dark '0.5'
+          	option mode 'normal'
+          	option online_wallpaper 'none'
+          EOF_ARGON
+
+          sed -i '/exit 0/i (sleep 20 && /etc/init.d/zerotier restart) &' /etc/rc.local
+
+          /etc/init.d/sysctl restart 2>/dev/null
+          uci set nlbwmon.@nlbwmon[0].database_directory='/tmp/nlbw-db'
+          uci set nlbwmon.@nlbwmon[0].commit_interval='24h'
+          uci commit nlbwmon
+
+          
+          # Включение балансировки прерываний по 4 ядрам и настройки Watchcat (пинг 77.88.8.8)
+          /etc/init.d/irqbalance enable 2>/dev/null
+          /etc/init.d/irqbalance start 2>/dev/null
+          uci set watchcat.@watchcat[0].period='6h'
+          uci set watchcat.@watchcat[0].pinghosts='77.88.8.8'
+          uci set watchcat.@watchcat[0].pingperiod='30s'
+          uci set watchcat.@watchcat[0].mode='restart_iface'
+          uci set watchcat.@watchcat[0].interface='wan'
+          uci commit watchcat
+
+
+          mkdir -p /etc/nftables.d
+          cat << 'EOF_TTL' > /etc/nftables.d/ttl.nft
+          chain mangle_postrouting_ttl {
+              type filter hook postrouting priority mangle; policy accept;
+              oifname { "wan", "wwan", "pppoe-wan" } ip ttl set 65
+          }
+          EOF_TTL
+
+          [ ! -s /etc/config/wireless ] && rm -f /etc/config/wireless && wifi config 2>/dev/null
+          exit 0
+          EOF
+          chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
+
+
+          cat << 'EOF' > openwrt/files/etc/zapret-youtube.list
+          youtube.com
+          youtu.be
+          googlevideo.com
+          ytimg.com
+          ggpht.com
+          googleapis.com
+          gstatic.com
+          youtube-nocookie.com
+          yt.be
+          discord.com
+          discordapp.com
+          discordapp.net
+          discord.gg
+          discord.media
+          whatsapp.com
+          whatsapp.net
+          instagram.com
+          cdninstagram.com
+          facebook.com
+          fbcdn.net
+          rutracker.org
+          EOF
+
+          cat << 'EOF' > openwrt/files/etc/zapret-telegram.list
+          91.108.4.0/22
+          91.108.8.0/22
+          91.108.12.0/22
+          91.108.16.0/22
+          91.108.20.0/22
+          91.108.56.0/22
+          91.105.192.0/23
+          149.154.160.0/20
+          185.76.151.0/24
+          95.161.64.0/20
+          5.28.192.0/18
+          EOF
+
+          cat << 'EOF' > openwrt/files/usr/bin/apply-yt-tg-zapret
+          #!/bin/sh
+          ZAPRET_DIR="/opt/zapret2"
+          if [ ! -f "$ZAPRET_DIR/config" ]; then
+            echo "Ошибка: сначала установите zapret2 в /opt/zapret2."
+            exit 1
+          fi
+          mkdir -p "$ZAPRET_DIR/ipset"
+          cp /etc/zapret-youtube.list "$ZAPRET_DIR/ipset/zapret-hosts-user.txt"
+          grep -E '^[0-9]+\.' /etc/zapret-telegram.list > "$ZAPRET_DIR/ipset/zapret-ip-user.txt"
+          /etc/init.d/zapret2 restart 2>/dev/null
+          command -v conntrack >/dev/null 2>&1 && conntrack -F 2>/dev/null
+          echo "Готово: списки YouTube и Telegram обновлены в zapret2."
+          EOF
+          chmod +x openwrt/files/usr/bin/apply-yt-tg-zapret
+
+          cat << 'EOF' > openwrt/files/etc/zapret-strategies.conf
+          --filter-tcp=80 --filter-l7=http --payload=http_req --lua-desync=fake:blob=fake_default_http:tcp_md5 --lua-desync=multisplit:pos=method+2 --new --filter-tcp=443 --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_md5:tcp_seq=-10000 --lua-desync=multidisorder:pos=1,midsld --new --filter-udp=443 --payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=6
+          --filter-tcp=80 --filter-l7=http --payload=http_req --lua-desync=multisplit:pos=method+2 --new --filter-tcp=443,5222 --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls:tcp_md5:repeats=6 --lua-desync=multisplit:pos=1,midsld --new --filter-udp=443 --payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=6
+          EOF
+
+          cat << 'EOF' > openwrt/files/usr/bin/auto-zapret
+          #!/bin/sh
+          ZAPRET_CFG="/opt/zapret2/config"
+          [ ! -f "$ZAPRET_CFG" ] && echo "zapret2 не установлен." && exit 1
+
+          while IFS= read -r STRATEGY || [ -n "$STRATEGY" ]; do
+            [ -z "$STRATEGY" ] && continue
+            awk -v strat="$STRATEGY" '
+              BEGIN { skip=0 }
+              /^NFQWS2_OPT="/ { print "NFQWS2_OPT=\"" strat "\""; skip=1; next }
+              skip==1 && /"$/ { skip=0; next }
+              skip==0 { print }
+            ' "$ZAPRET_CFG" > "${ZAPRET_CFG}.tmp" && mv "${ZAPRET_CFG}.tmp" "$ZAPRET_CFG"
+            /etc/init.d/zapret2 restart >/dev/null 2>&1
+            command -v conntrack >/dev/null 2>&1 && conntrack -F 2>/dev/null
+            sleep 3
+            if curl -s -I --connect-timeout 4 --max-time 6 https://www.youtube.com >/dev/null 2>&1; then
+              echo "Подобрана рабочая стратегия: $STRATEGY"
+              exit 0
+            fi
+          done < /etc/zapret-strategies.conf
+          EOF
+          chmod +x openwrt/files/usr/bin/auto-zapret
+
+          cat << 'EOF' > openwrt/files/usr/bin/toggle-quic
+          #!/bin/sh
+          case "$1" in
+            off)
+              uci delete firewall.block_quic 2>/dev/null
+              uci set firewall.block_quic=rule
+              uci set firewall.block_quic.name='Block-QUIC-UDP443'
+              uci set firewall.block_quic.src='lan'
+              uci set firewall.block_quic.dest='wan'
+              uci set firewall.block_quic.proto='udp'
+              uci set firewall.block_quic.dest_port='443'
+              uci set firewall.block_quic.target='REJECT'
+              uci commit firewall
+              /etc/init.d/firewall restart
+              echo "QUIC (UDP 443) ОТКЛЮЧЕН."
+              ;;
+            on)
+              uci delete firewall.block_quic 2>/dev/null
+              uci commit firewall
+              /etc/init.d/firewall restart
+              echo "QUIC (UDP 443) ВКЛЮЧЕН."
+              ;;
+          esac
+          EOF
+          chmod +x openwrt/files/usr/bin/toggle-quic
+
+          cat << 'EOF' > openwrt/files/usr/bin/install-podkop
+          #!/bin/sh
+          RAW_SUB="raw."
+          RAW_HOST="https://${RAW_SUB}githubusercontent.com"
+          PODKOP_PATH="itdoginfo/podkop/refs/heads/main/install.sh"
+          sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories /etc/opkg/*.conf /etc/opkg/distfeeds.conf 2>/dev/null
+
+          wget -O /tmp/podkop-install.sh "${RAW_HOST}/${PODKOP_PATH}" && yes "" | sh /tmp/podkop-install.sh
+          EOF
+          chmod +x openwrt/files/usr/bin/install-podkop
+
+      - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
+        run: |
+          cd openwrt
+          DEVICE_ID=$(grep -E "^define Device/.*redmi_ax5" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+
+          
+          if [ -z "$DEVICE_ID" ]; then
+            echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
+            grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
+            exit 1
+          fi
+          echo "Найден профиль устройства: $DEVICE_ID"
+
+          cat << EOF > .config
+          CONFIG_TARGET_qualcommax=y
+          CONFIG_TARGET_qualcommax_ipq60xx=y
+          CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_${DEVICE_ID}=y
+          CONFIG_CCACHE=y
+
+          CONFIG_IPQ_MEM_PROFILE_256=y
+          # CONFIG_IPQ_MEM_PROFILE_512 is not set
+          # CONFIG_IPQ_MEM_PROFILE_1024 is not set
+          CONFIG_ATH11K_MEM_PROFILE_256M=y
+          # CONFIG_ATH11K_MEM_PROFILE_512M is not set
+          # CONFIG_ATH11K_MEM_PROFILE_1G is not set
+
+          CONFIG_PACKAGE_zram-swap=y
+          CONFIG_PACKAGE_luci=y
+          # Быстрый веб-сервер Nginx вместо uhttpd + современная тема Argon
+          CONFIG_PACKAGE_luci-nginx=y
+          CONFIG_PACKAGE_nginx-ssl=y
+          # CONFIG_PACKAGE_luci-ssl is not set
+          # CONFIG_PACKAGE_uhttpd is not set
+          CONFIG_PACKAGE_luci-theme-argon=y
+          CONFIG_PACKAGE_luci-app-argon-config=y
+          CONFIG_PACKAGE_luci-i18n-argon-config-ru=y
+
+          CONFIG_PACKAGE_luci-i18n-base-ru=y
+          CONFIG_PACKAGE_luci-app-commands=y
+          CONFIG_PACKAGE_luci-i18n-commands-ru=y
+          CONFIG_PACKAGE_kmod-tcp-bbr=y
+          CONFIG_PACKAGE_conntrack=y
+          CONFIG_PACKAGE_ppp-mod-pppoe=y
+          CONFIG_PACKAGE_luci-proto-ppp=y
+          CONFIG_PACKAGE_irqbalance=y
+          CONFIG_PACKAGE_watchcat=y
+          CONFIG_PACKAGE_luci-app-watchcat=y
+          CONFIG_PACKAGE_luci-i18n-watchcat-ru=y
+          CONFIG_PACKAGE_nlbwmon=y
+          CONFIG_PACKAGE_luci-app-nlbwmon=y
+          CONFIG_PACKAGE_luci-i18n-nlbwmon-ru=y
+
+          # Полный стек драйверов и модулей Wi-Fi 6 (802.11ax, WPA3-SAE, 802.11k/v/r)
+          CONFIG_PACKAGE_kmod-cfg80211=y
+          CONFIG_PACKAGE_kmod-mac80211=y
+          CONFIG_PACKAGE_kmod-ath=y
+          CONFIG_PACKAGE_kmod-ath11k=y
+          CONFIG_PACKAGE_kmod-ath11k-ahb=y
+          CONFIG_PACKAGE_ath11k-firmware-ipq6018-ddwrt=y
+          # CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set
+
+          CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
+          CONFIG_PACKAGE_hostapd-common=y
+          # CONFIG_PACKAGE_wpad-openssl is not set
+          CONFIG_PACKAGE_wpad-basic-mbedtls=y
+          CONFIG_PACKAGE_wpad-basic-mbedtls=y
+          # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+          CONFIG_PACKAGE_iw=y
+          CONFIG_PACKAGE_iwinfo=y
+          CONFIG_PACKAGE_wireless-regdb=y
+          CONFIG_PACKAGE_usteer=y
+          CONFIG_PACKAGE_luci-app-usteer=y      
+
+          CONFIG_PACKAGE_https-dns-proxy=y
+          CONFIG_PACKAGE_luci-app-https-dns-proxy=y
+          CONFIG_PACKAGE_luci-i18n-https-dns-proxy-ru=y
+
+          CONFIG_PACKAGE_kmod-amneziawg=y
+          CONFIG_PACKAGE_amneziawg-tools=y
+          CONFIG_PACKAGE_luci-proto-amneziawg=y
+          CONFIG_PACKAGE_zerotier=y
+          CONFIG_PACKAGE_luci-app-zerotier=y
+
+          CONFIG_PACKAGE_dnsmasq-full=y
+          # CONFIG_PACKAGE_dnsmasq is not set
+          CONFIG_PACKAGE_kmod-tun=y
+          CONFIG_PACKAGE_kmod-nft-tproxy=y
+          CONFIG_PACKAGE_kmod-nft-socket=y
+          CONFIG_PACKAGE_kmod-inet-diag=y
+          CONFIG_PACKAGE_kmod-netlink-diag=y
+          CONFIG_PACKAGE_coreutils-base64=y
+          CONFIG_PACKAGE_curl=y
+          CONFIG_PACKAGE_ca-bundle=y
+          CONFIG_PACKAGE_ca-certificates=y
+
+          CONFIG_PACKAGE_kmod-nft-queue=y
+          CONFIG_PACKAGE_libnetfilter-queue=y
+          CONFIG_PACKAGE_libcap=y
+          CONFIG_PACKAGE_zlib=y
+          CONFIG_PACKAGE_luajit=y
+          CONFIG_PACKAGE_unzip=y
+
+          CONFIG_IPV6=y
+          CONFIG_KERNEL_IPV6=y
+          # CONFIG_PACKAGE_odhcp6c is not set
+          # CONFIG_PACKAGE_odhcpd-ipv6only is not set
+          # CONFIG_PACKAGE_luci-proto-ipv6 is not set
+          # CONFIG_PACKAGE_ip6tables is not set
+          # CONFIG_PACKAGE_kmod-ip6tables is not set
+          # CONFIG_PACKAGE_openvpn-openssl is not set
+          # CONFIG_PACKAGE_luci-app-openvpn is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
+          # CONFIG_PACKAGE_kmod-ath11k-pci is not set
+          # CONFIG_PACKAGE_kmod-mhi-bus is not set
+          # CONFIG_KERNEL_KALLSYMS is not set
+          # CONFIG_KERNEL_DEBUG_INFO is not set
+          # CONFIG_PACKAGE_kmod-usb-core is not set
+          # CONFIG_PACKAGE_kmod-usb2 is not set
+          # CONFIG_PACKAGE_kmod-usb3 is not set
+          # CONFIG_PACKAGE_kmod-usb-storage is not set
+             
+          # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
+          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-igs is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-wifi-meshmgr is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-macsec is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-pptp is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
+          CONFIG_PACKAGE_kmod-qca-nss-dp=y
+          # CONFIG_PACKAGE_kmod-qca-mcs is not set
+
+          EOF
+
+          make defconfig
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-nss-.*=m/# & is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
+          sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe\.\*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-usb-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-usb-.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-fs-vfat=y/# CONFIG_PACKAGE_kmod-fs-vfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-exfat=y/# CONFIG_PACKAGE_kmod-fs-exfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-ntfs.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-nls-.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_wpad-openssl=y/# CONFIG_PACKAGE_wpad-openssl is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_nss-firmware.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_ath11k-firmware-ipq6018=y/# CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_uhttpd=y/# CONFIG_PACKAGE_uhttpd is not set/g; s/CONFIG_PACKAGE_uhttpd-mod-ubus=y/# CONFIG_PACKAGE_uhttpd-mod-ubus is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_luci-light=y/# CONFIG_PACKAGE_luci-light is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_qca-ppe-qos=y/# CONFIG_PACKAGE_qca-ppe-qos is not set/g; s/CONFIG_PACKAGE_luci-app-qca-ppe-qos=y/# CONFIG_PACKAGE_luci-app-qca-ppe-qos is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_luci-app-router-tool=y/# CONFIG_PACKAGE_luci-app-router-tool is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_fullconenat-sonic=y/# CONFIG_PACKAGE_fullconenat-sonic is not set/g; s/CONFIG_PACKAGE_luci-app-fullconenat-sonic=y/# CONFIG_PACKAGE_luci-app-fullconenat-sonic is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-mcs=y/# CONFIG_PACKAGE_kmod-qca-mcs is not set/g' .config
+          sed -i 's/# CONFIG_PACKAGE_kmod-qca-nss-dp=y is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g; s/# CONFIG_PACKAGE_kmod-qca-nss-dp is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g' .config
+          sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' .config
+          sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' .config
+          sed -i 's/# CONFIG_IPQ_MEM_PROFILE_256 is not set/CONFIG_IPQ_MEM_PROFILE_256=y/g' .config
+          sed -i 's/CONFIG_ATH11K_MEM_PROFILE_512M=y/# CONFIG_ATH11K_MEM_PROFILE_512M is not set/g' .config
+          sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set/g' .config
+          sed -i 's/# CONFIG_ATH11K_MEM_PROFILE_256M is not set/CONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
+          yes "" | make oldconfig
+          
+
+
+      - name: Download packages
+        run: |
+          cd openwrt
+          make download -j$(nproc)
+          find dl -size -1024c -exec ls -l {} \; -exec rm -f {} \;
+          
+      - name: Cache OpenWrt build tools and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            openwrt/staging_dir/host
+            openwrt/staging_dir/hostpkg
+            openwrt/.ccache
+          key: qosmio-2410-ax5-${{ hashFiles('.github/workflows/Ax5_256_2410.yml') }}
+          restore-keys: |
+            qosmio-2410-ax5-
+
+
+      - name: Compile firmware
+        run: |
+          cd openwrt
+          make -j$(nproc) </dev/null || make -j1 V=s </dev/null
+
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Redmi-AX5-256MB-UltraRAM-6.18
+          path: |
+            openwrt/bin/targets/qualcommax/ipq60xx/*.ubi
+            openwrt/bin/targets/qualcommax/ipq60xx/*.bin
+            openwrt/bin/targets/qualcommax/ipq60xx/*.manifest
+          retention-days: 14
