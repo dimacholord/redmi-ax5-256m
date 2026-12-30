@@ -28,7 +28,7 @@ jobs:
           gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
           python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Clone ImmortalWrt openwrt-25.12 source
+      - name: Clone Qosmio openwrt-ipq 24.10-nss source
         run: |
           git clone --depth 1 -b 24.10-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
           cd openwrt
