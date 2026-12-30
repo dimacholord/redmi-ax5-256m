@@ -323,7 +323,7 @@ jobs:
       - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
         run: |
           cd openwrt
-          DEVICE_ID=$(grep -E "^define Device/.*(ax1800|ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+          DEVICE_ID=$(grep -E "^define Device/xiaomi.*(ax1800|ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
           if [ -z "$DEVICE_ID" ]; then
             echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
             grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
