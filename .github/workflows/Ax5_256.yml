@@ -48,7 +48,7 @@ jobs:
           ./scripts/feeds update -i
           ./scripts/feeds install -a
 
-      - name: Patch 256MB Memory Profile for Wi-Fi 6 (ath11k & NSS)
+      - name: Patch 256MB Memory Profile for Wi-Fi 6 & Free 101MB NSS RAM
         run: |
           cd openwrt
           for cfg in target/linux/qualcommax/config-* target/linux/qualcommax/ipq60xx/config-*; do
@@ -57,19 +57,16 @@ jobs:
             sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' "$cfg"
             grep -q "CONFIG_IPQ_MEM_PROFILE_256=y" "$cfg" || echo "CONFIG_IPQ_MEM_PROFILE_256=y" >> "$cfg"
           done
-          find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g' {} +
-          find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g' {} +
+          # В OpenWrt/LiBwrt профиль памяти ath11k задается в package/kernel/mac80211/ath.mk!
+          find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
-          find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*" | xargs -r sed -i '/nss@/,/};/d; /qca,nss/d'
-          
-          # Жесткое удаление резерва памяти NSS (103 МБ) из Device Tree для Xiaomi AX1800 / AX5
-          for dts in $(find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+          # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+            sed -i '/40000000/,/};/d' "$dts"
+            sed -i '/4ab00000/,/};/d' "$dts"
             sed -i '/nss@/,/};/d' "$dts"
             sed -i '/nss-crypto@/,/};/d' "$dts"
-            sed -i '/qca,nss/d' "$dts"
           done
-          # Переключение профиля памяти NSS в 256M на случай наличия базовых зависимостей
-          find package/ feeds/ -name "Makefile" -path "*qca-nss*" -exec sed -i 's/NSS_MEM_PROFILE_512/NSS_MEM_PROFILE_256/g; s/NSS_MEM_PROFILE_1G/NSS_MEM_PROFILE_256/g' {} +
 
 
 
@@ -205,9 +202,7 @@ jobs:
           uci set wireless.radio0.disabled='0' 2>/dev/null
           uci set wireless.radio1.disabled='0' 2>/dev/null
           uci commit wireless 2>/dev/null
-
-          sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null
-          sed -i 's|mirrors.vsean.net/openwrt|downloads.openwrt.org|g' /etc/apk/repositories.d/* /etc/apk/repositories 2>/dev/null
+          [ ! -s /etc/config/wireless ] && rm -f /etc/config/wireless && wifi config 2>/dev/null
           exit 0
           EOF
           chmod +x openwrt/files/etc/uci-defaults/99-optimize-ax5
