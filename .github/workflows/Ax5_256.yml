@@ -1,11 +1,13 @@
-name: Build LiBwrt 25.12 Xiaomi AX5 (256MB WiFi6-Fix + AWG 3.1 + ZeroTier + Podkop/Zapret2) NEW3
+name: Build ImmortalWrt 6.18 Ultra-RAM Xiaomi Redmi AX5 (256MB WiFi6 + Nginx + Argon + AWG 3.1)
 
 on:
   workflow_dispatch:
 
 env:
   LIBWRT_HOST: https://github.com
-  LIBWRT_PATH: LiBwrt/LibWrt.git
+  LIBWRT_PATH: VIKINGYFY/immortalwrt.git
+
+  
   AWG_PATH: 2Grey/awg-openwrt.git
 
 jobs:
@@ -28,10 +30,12 @@ jobs:
           gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
           python3-distutils python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Clone ImmortalWrt openwrt-25.12 source
+      - name: Clone Qosmio openwrt-ipq 24.10-nss source
         run: |
-          git clone --depth 1 -b 25.12-nss --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+          git clone --depth 1 -b owrt --single-branch "${LIBWRT_HOST}/${LIBWRT_PATH}" openwrt
+
           cd openwrt
+
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -62,8 +66,9 @@ jobs:
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
-          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*redmi*ax5*.dts*" -o -name "*xiaomi*ax1800*.dts*"); do
-            sed -i 's/0x05500000/0x00100000/g; s/0x01000000/0x00100000/g' "$dts"
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
+            sed -i 's/0x01000000/0x00100000/g; s/0x00400000/0x00100000/g' "$dts"
+            sed -i '/m3_dump@/,/};/ s/status = "okay"/status = "disabled"/g; /q6_etr_dump@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
@@ -130,7 +135,6 @@ jobs:
           grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
           grep -q "nf_conntrack_max=" /etc/sysctl.conf || printf "\nnet.netfilter.nf_conntrack_max=8192\nnet.netfilter.nf_conntrack_tcp_timeout_established=3600\n" >> /etc/sysctl.conf
 
-
           uci add firewall redirect
           uci set firewall.@redirect[-1].name='Intercept-DNS'
           uci set firewall.@redirect[-1].src='lan'
@@ -180,11 +184,12 @@ jobs:
           EOF_ARGON
 
           sed -i '/exit 0/i (sleep 20 && /etc/init.d/zerotier restart) &' /etc/rc.local
-    
+
           /etc/init.d/sysctl restart 2>/dev/null
           uci set nlbwmon.@nlbwmon[0].database_directory='/tmp/nlbw-db'
           uci set nlbwmon.@nlbwmon[0].commit_interval='24h'
           uci commit nlbwmon
+
           
           # Включение балансировки прерываний по 4 ядрам и настройки Watchcat (пинг 77.88.8.8)
           /etc/init.d/irqbalance enable 2>/dev/null
@@ -204,6 +209,29 @@ jobs:
               oifname { "wan", "wwan", "pppoe-wan" } ip ttl set 65
           }
           EOF_TTL
+          
+          # Тихая индикация светодиодов: гаснут в норме, жёлтый горит при обрыве пинга 77.88.8.8
+          cat << 'EOF_LED' > /usr/bin/led-watchdog
+          #!/bin/sh
+          if ping -c 1 -W 3 77.88.8.8 >/dev/null 2>&1; then
+            for led in /sys/class/leds/*; do
+              [ -f "$led/trigger" ] && echo none > "$led/trigger" 2>/dev/null
+              [ -f "$led/brightness" ] && echo 0 > "$led/brightness" 2>/dev/null
+            done
+          else
+            for led in /sys/class/leds/*blue* /sys/class/leds/*green*; do
+              [ -f "$led/brightness" ] && echo 0 > "$led/brightness" 2>/dev/null
+            done
+            for led in /sys/class/leds/*yellow* /sys/class/leds/*amber* /sys/class/leds/*red*; do
+              [ -f "$led/trigger" ] && echo none > "$led/trigger" 2>/dev/null
+              [ -f "$led/brightness" ] && echo 255 > "$led/brightness" 2>/dev/null
+            done
+          fi
+          EOF_LED
+          chmod +x /usr/bin/led-watchdog
+          echo "* * * * * /usr/bin/led-watchdog" >> /etc/crontabs/root
+          /etc/init.d/cron restart
+          /usr/bin/led-watchdog &
 
           [ ! -s /etc/config/wireless ] && rm -f /etc/config/wireless && wifi config 2>/dev/null
           exit 0
@@ -325,7 +353,8 @@ jobs:
           RAW_SUB="raw."
           RAW_HOST="https://${RAW_SUB}githubusercontent.com"
           PODKOP_PATH="itdoginfo/podkop/refs/heads/main/install.sh"
-          sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null
+          sed -i '/video/d' /etc/apk/repositories.d/*.list /etc/apk/repositories /etc/opkg/*.conf /etc/opkg/distfeeds.conf 2>/dev/null
+
           wget -O /tmp/podkop-install.sh "${RAW_HOST}/${PODKOP_PATH}" && yes "" | sh /tmp/podkop-install.sh
           EOF
           chmod +x openwrt/files/usr/bin/install-podkop
@@ -333,7 +362,9 @@ jobs:
       - name: Configure for Xiaomi AX1800 / Redmi AX5 (256MB Clean)
         run: |
           cd openwrt
-          DEVICE_ID=$(grep -E "^define Device/.*(redmi_ax5|redmi-ax5)" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+          DEVICE_ID=$(grep -E "^define Device/.*redmi_ax5" target/linux/qualcommax/image/ipq60xx.mk | head -n1 | sed 's/define Device\///' | tr -d ' \r')
+
+          
           if [ -z "$DEVICE_ID" ]; then
             echo "ОШИБКА: Профиль устройства AX1800 / AX5 не найден в ipq60xx.mk!"
             grep "^define Device/" target/linux/qualcommax/image/ipq60xx.mk
@@ -386,11 +417,14 @@ jobs:
           CONFIG_PACKAGE_kmod-ath=y
           CONFIG_PACKAGE_kmod-ath11k=y
           CONFIG_PACKAGE_kmod-ath11k-ahb=y
-          CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
+          CONFIG_PACKAGE_ath11k-firmware-ipq6018-ddwrt=y
+          # CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set
+
           CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
           CONFIG_PACKAGE_hostapd-common=y
-          CONFIG_PACKAGE_wpad-openssl=y
-          # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+          # CONFIG_PACKAGE_wpad-openssl is not set
+          CONFIG_PACKAGE_wpad-basic-mbedtls=y
+          CONFIG_PACKAGE_wpad-basic-mbedtls=y
           # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
           CONFIG_PACKAGE_iw=y
           CONFIG_PACKAGE_iwinfo=y
@@ -468,6 +502,24 @@ jobs:
 
           make defconfig
           sed -i 's/CONFIG_PACKAGE_kmod-qca-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-qca-nss-.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-nss-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-nss-.*=m/# & is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
+          sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-usb-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-usb-.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-fs-vfat=y/# CONFIG_PACKAGE_kmod-fs-vfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-exfat=y/# CONFIG_PACKAGE_kmod-fs-exfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-ntfs.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-nls-.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_wpad-openssl=y/# CONFIG_PACKAGE_wpad-openssl is not set/g' .config
+
+          sed -i 's/CONFIG_PACKAGE_nss-firmware.*=y/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_ath11k-firmware-ipq6018=y/# CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_uhttpd=y/# CONFIG_PACKAGE_uhttpd is not set/g; s/CONFIG_PACKAGE_uhttpd-mod-ubus=y/# CONFIG_PACKAGE_uhttpd-mod-ubus is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_luci-light=y/# CONFIG_PACKAGE_luci-light is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_qca-ppe-qos=y/# CONFIG_PACKAGE_qca-ppe-qos is not set/g; s/CONFIG_PACKAGE_luci-app-qca-ppe-qos=y/# CONFIG_PACKAGE_luci-app-qca-ppe-qos is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_luci-app-router-tool=y/# CONFIG_PACKAGE_luci-app-router-tool is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_fullconenat-sonic=y/# CONFIG_PACKAGE_fullconenat-sonic is not set/g; s/CONFIG_PACKAGE_luci-app-fullconenat-sonic=y/# CONFIG_PACKAGE_luci-app-fullconenat-sonic is not set/g' .config
+
           sed -i 's/CONFIG_PACKAGE_kmod-qca-mcs=y/# CONFIG_PACKAGE_kmod-qca-mcs is not set/g' .config
           sed -i 's/# CONFIG_PACKAGE_kmod-qca-nss-dp=y is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g; s/# CONFIG_PACKAGE_kmod-qca-nss-dp is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' .config
@@ -493,9 +545,9 @@ jobs:
             openwrt/staging_dir/host
             openwrt/staging_dir/hostpkg
             openwrt/.ccache
-          key: libwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256.yml') }}
+          key: qosmio-2410-ax5-${{ hashFiles('.github/workflows/Ax5_256_ultra.yml') }}
           restore-keys: |
-            libwrt-25.12-ax5-
+            qosmio-2410-ax5-
 
 
       - name: Compile firmware
@@ -507,7 +559,7 @@ jobs:
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Redmi-AX5-256MB-ImmortalWrt-25.12-Clean
+          name: Redmi-AX5-256MB-UltraRAM-6.18
           path: |
             openwrt/bin/targets/qualcommax/ipq60xx/*.ubi
             openwrt/bin/targets/qualcommax/ipq60xx/*.bin
