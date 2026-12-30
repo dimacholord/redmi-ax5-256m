@@ -1,4 +1,4 @@
-name: Build LiBwrt 25.12 Xiaomi AX5 (256MB WiFi6-Fix + AWG 3.1 + ZeroTier + Podkop/Zapret2) NEW2
+name: Build LiBwrt 25.12 Xiaomi AX5 (256MB WiFi6-Fix + AWG 3.1 + ZeroTier + Podkop/Zapret2) NEW3
 
 on:
   workflow_dispatch:
@@ -59,7 +59,8 @@ jobs:
           done
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g' {} +
           find package/ feeds/ -name "Makefile" -path "*ath11k*" -exec sed -i 's/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g' {} +
-          echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> target/linux/generic/config-6.12
+          for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
+
 
       - name: Embed system optimization, DoH & Zapret2/Podkop helpers
         run: |
@@ -367,7 +368,7 @@ jobs:
           CONFIG_PACKAGE_kmod-ath11k=y
           CONFIG_PACKAGE_kmod-ath11k-ahb=y
           CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
-          CONFIG_PACKAGE_ipq-wifi-xiaomi_ax1800=y
+          CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
           CONFIG_PACKAGE_wpad-openssl=y
           # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
           # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
@@ -452,7 +453,7 @@ jobs:
             openwrt/staging_dir/host
             openwrt/staging_dir/hostpkg
             openwrt/.ccache
-          key: immortalwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256_new.yml') }}
+          key: immortalwrt-25.12-ax5-${{ hashFiles('.github/workflows/Ax5_256.yml') }}
           restore-keys: |
             immortalwrt-25.12-ax5-
 
