@@ -63,7 +63,8 @@ jobs:
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
           for dts in $(find target/linux/qualcommax/ -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
-            sed -i 's/ipq6018-512m\.dtsi/ipq6018-256m.dtsi/g; s/ipq6018-1024m\.dtsi/ipq6018-256m.dtsi/g' "$dts"
+            find target/linux/qualcommax/ -name "ipq6018-256m.dtsi" | grep -q . && sed -i 's/ipq6018-512m\.dtsi/ipq6018-256m.dtsi/g; s/ipq6018-1024m\.dtsi/ipq6018-256m.dtsi/g' "$dts"
+
           done
 
 
