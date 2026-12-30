@@ -382,23 +382,23 @@ jobs:
           CONFIG_PACKAGE_luci-app-nlbwmon=y
           CONFIG_PACKAGE_luci-i18n-nlbwmon-ru=y
 
-         # Полный стек драйверов и модулей Wi-Fi 6 (802.11ax, WPA3-SAE, 802.11k/v/r)
-         CONFIG_PACKAGE_kmod-cfg80211=y
-         CONFIG_PACKAGE_kmod-mac80211=y
-         CONFIG_PACKAGE_kmod-ath=y
-         CONFIG_PACKAGE_kmod-ath11k=y
-         CONFIG_PACKAGE_kmod-ath11k-ahb=y
-         CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
-         CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
-         CONFIG_PACKAGE_hostapd-common=y
-         CONFIG_PACKAGE_wpad-openssl=y
-         # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
-         # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
-         CONFIG_PACKAGE_iw=y
-         CONFIG_PACKAGE_iwinfo=y
-         CONFIG_PACKAGE_wireless-regdb=y
-         CONFIG_PACKAGE_usteer=y
-         CONFIG_PACKAGE_luci-app-usteer=y      
+          # Полный стек драйверов и модулей Wi-Fi 6 (802.11ax, WPA3-SAE, 802.11k/v/r)
+          CONFIG_PACKAGE_kmod-cfg80211=y
+          CONFIG_PACKAGE_kmod-mac80211=y
+          CONFIG_PACKAGE_kmod-ath=y
+          CONFIG_PACKAGE_kmod-ath11k=y
+          CONFIG_PACKAGE_kmod-ath11k-ahb=y
+          CONFIG_PACKAGE_ath11k-firmware-ipq6018=y
+          CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
+          CONFIG_PACKAGE_hostapd-common=y
+          CONFIG_PACKAGE_wpad-openssl=y
+          # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+          # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+          CONFIG_PACKAGE_iw=y
+          CONFIG_PACKAGE_iwinfo=y
+          CONFIG_PACKAGE_wireless-regdb=y
+          CONFIG_PACKAGE_usteer=y
+          CONFIG_PACKAGE_luci-app-usteer=y      
 
           CONFIG_PACKAGE_https-dns-proxy=y
           CONFIG_PACKAGE_luci-app-https-dns-proxy=y
