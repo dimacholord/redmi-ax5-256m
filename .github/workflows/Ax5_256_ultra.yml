@@ -80,7 +80,9 @@ jobs:
             sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
-          sed -i '/&wifi {/a \	qcom,ath11k-fw-memory-mode = <2>;' target/linux/qualcommax/dts/ipq6000-ax5.dts
+          
+          sed -i 's/&wifi {/&\n\tqcom,ath11k-fw-memory-mode = <2>;/' target/linux/qualcommax/dts/ipq6000-ax5.dts
+
 
       - name: Embed system optimization, DoH & Zapret2/Podkop helpers
         run: |
