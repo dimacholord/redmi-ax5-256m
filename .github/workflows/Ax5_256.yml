@@ -61,12 +61,13 @@ jobs:
           find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
+          
           for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
-            sed -i '/40000000/,/};/d' "$dts"
-            sed -i '/4ab00000/,/};/d' "$dts"
-            sed -i '/nss@/,/};/d' "$dts"
-            sed -i '/nss-crypto@/,/};/d' "$dts"
+            sed -i 's/0x05500000/0x00100000/g; s/0x01000000/0x00100000/g' "$dts"
+            sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+            sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
+
 
 
 
@@ -199,9 +200,6 @@ jobs:
           }
           EOF_TTL
 
-          uci set wireless.radio0.disabled='0' 2>/dev/null
-          uci set wireless.radio1.disabled='0' 2>/dev/null
-          uci commit wireless 2>/dev/null
           [ ! -s /etc/config/wireless ] && rm -f /etc/config/wireless && wifi config 2>/dev/null
           exit 0
           EOF
