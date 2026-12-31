@@ -429,7 +429,7 @@ jobs:
           CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
           CONFIG_PACKAGE_hostapd-common=y
           # CONFIG_PACKAGE_wpad-openssl is not set
-          CONFIG_PACKAGE_wpad-basic-mbedtls=y
+
           CONFIG_PACKAGE_wpad-basic-mbedtls=y
           # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
           CONFIG_PACKAGE_iw=y
@@ -487,7 +487,7 @@ jobs:
           # CONFIG_PACKAGE_kmod-usb-storage is not set
              
           # Жесткое отключение всего стека Qualcomm NSS для освобождения +103 МБ RAM
-          CONFIG_PACKAGE_kmod-qca-nss-drv=y
+
           # CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
           # CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr is not set
           # CONFIG_PACKAGE_kmod-qca-nss-drv-vlan is not set
@@ -512,9 +512,6 @@ jobs:
           sed -i 's/CONFIG_ATH11K_NSS_WIFI=y/# CONFIG_ATH11K_NSS_WIFI is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-nss-wifi-drv=y/# CONFIG_PACKAGE_kmod-nss-wifi-drv is not set/g; s/CONFIG_PACKAGE_kmod-nss-wifi-drv=m/# CONFIG_PACKAGE_kmod-nss-wifi-drv is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g; s/CONFIG_PACKAGE_nss-wifi-drv=m/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
-
-
-          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv=y/# CONFIG_PACKAGE_nss-wifi-drv is not set/g' .config
           sed -i 's/CONFIG_ATH11K_NSS_SUPPORT=y/# CONFIG_ATH11K_NSS_SUPPORT is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-qca-ppe.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-usb-.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-usb-.*=m/# & is not set/g' .config
