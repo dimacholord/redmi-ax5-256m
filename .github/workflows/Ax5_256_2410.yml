@@ -490,18 +490,19 @@ jobs:
           sed -i 's/CONFIG_PACKAGE_qca-ppe-qos=y/# CONFIG_PACKAGE_qca-ppe-qos is not set/g; s/CONFIG_PACKAGE_luci-app-qca-ppe-qos=y/# CONFIG_PACKAGE_luci-app-qca-ppe-qos is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_luci-app-router-tool=y/# CONFIG_PACKAGE_luci-app-router-tool is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_fullconenat-sonic=y/# CONFIG_PACKAGE_fullconenat-sonic is not set/g; s/CONFIG_PACKAGE_luci-app-fullconenat-sonic=y/# CONFIG_PACKAGE_luci-app-fullconenat-sonic is not set/g' .config
-
           sed -i 's/CONFIG_PACKAGE_kmod-qca-mcs=y/# CONFIG_PACKAGE_kmod-qca-mcs is not set/g' .config
           sed -i 's/# CONFIG_PACKAGE_kmod-qca-nss-dp=y is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g; s/# CONFIG_PACKAGE_kmod-qca-nss-dp is not set/CONFIG_PACKAGE_kmod-qca-nss-dp=y/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_512=y/# CONFIG_IPQ_MEM_PROFILE_512 is not set/g' .config
           sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' .config
           sed -i 's/# CONFIG_IPQ_MEM_PROFILE_256 is not set/CONFIG_IPQ_MEM_PROFILE_256=y/g' .config
+         
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_512M=y/# CONFIG_ATH11K_MEM_PROFILE_512M is not set/g' .config
           sed -i 's/CONFIG_ATH11K_MEM_PROFILE_1G=y/# CONFIG_ATH11K_MEM_PROFILE_1G is not set/g' .config
           sed -i 's/# CONFIG_ATH11K_MEM_PROFILE_256M is not set/CONFIG_ATH11K_MEM_PROFILE_256M=y/g' .config
-          yes "" | make oldconfig
-          
-
+          rm -rf package/qca-nss/nss-wifi-drv feeds/*/qca-nss/nss-wifi-drv
+          yes "" | make oldconfig 
+          sed -i 's/CONFIG_PACKAGE_kmod-nss-wifi-drv.*=y/# & is not set/g; s/CONFIG_PACKAGE_kmod-nss-wifi-drv.*=m/# & is not set/g' .config
+          sed -i 's/CONFIG_PACKAGE_nss-wifi-drv.*=y/# & is not set/g; s/CONFIG_PACKAGE_nss-wifi-drv.*=m/# & is not set/g' .config
 
       - name: Download packages
         run: |
