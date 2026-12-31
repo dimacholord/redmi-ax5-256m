@@ -61,20 +61,18 @@ jobs:
             sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' "$cfg"
             grep -q "CONFIG_IPQ_MEM_PROFILE_256=y" "$cfg" || echo "CONFIG_IPQ_MEM_PROFILE_256=y" >> "$cfg"
           done
-          
-          # В OpenWrt/LiBwrt профиль памяти ath11k задается в package/kernel/mac80211/ath.mk!
-          find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
+          sed -i 's/kmod-nss-wifi-drv//g' target/linux/qualcommax/ipq60xx/target.mk
+          sed -i 's/CONFIG_QCOM_80211AX_PPE=y/# CONFIG_QCOM_80211AX_PPE is not set/g' target/linux/qualcommax/ipq60xx/config-default
+          find package/ feeds/ -name "ath.mk" -exec sed -i 's/config-\$(call config_package,ath11k) += ATH11K/config-\$(call config_package,ath11k) += ATH11K ATH11K_MEM_PROFILE_256M/g' {} +
+          find package/ feeds/ -name "ath.mk" -exec sed -i '/config ATH11K_NSS_WIFI/,/endef/ s/default y/default n/g; /select PACKAGE_kmod-nss-wifi-drv/d' {} +
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
-          # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
-          
-          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "*xiaomi*ax1800*.dts*" -o -name "*xiaomi*ax5*.dts*"); do
-            sed -i 's/0x01000000/0x00100000/g; s/0x00400000/0x00100000/g' "$dts"
+
+          for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "ipq6000-xiaomi*.dtsi" -o -name "ipq6000-ax5*.dts*" -o -name "ipq6000-ax1800*.dts*"); do
+            sed -i 's/qcom,ath11k-fw-memory-mode = <1>;/qcom,ath11k-fw-memory-mode = <2>;/g' "$dts"
             sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
             sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
-
-
-
+          sed -i 's/&wifi {/&\n\tqcom,ath11k-fw-memory-mode = <2>;/' target/linux/qualcommax/dts/ipq6000-ax5.dts
 
       - name: Embed system optimization, DoH & Zapret2/Podkop helpers
         run: |
@@ -132,7 +130,7 @@ jobs:
           grep -q "vm.swappiness=100" /etc/sysctl.conf || printf "\nvm.swappiness=100\nvm.vfs_cache_pressure=200\nvm.page-cluster=0\nvm.min_free_kbytes=12288\n" >> /etc/sysctl.conf
           grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf
           grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
-          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
+          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\n" >> /etc/sysctl.conf
           grep -q "nf_conntrack_max=" /etc/sysctl.conf || printf "\nnet.netfilter.nf_conntrack_max=8192\nnet.netfilter.nf_conntrack_tcp_timeout_established=3600\n" >> /etc/sysctl.conf
 
           uci add firewall redirect
@@ -399,9 +397,10 @@ jobs:
 
           CONFIG_PACKAGE_ipq-wifi-${DEVICE_ID}=y
           CONFIG_PACKAGE_hostapd-common=y
-          CONFIG_PACKAGE_wpad-openssl=y
-          # CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+          CONFIG_PACKAGE_wpad-basic-mbedtls=y
+          # CONFIG_PACKAGE_wpad-openssl is not set
           # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+
           CONFIG_PACKAGE_iw=y
           CONFIG_PACKAGE_iwinfo=y
           CONFIG_PACKAGE_wireless-regdb=y
