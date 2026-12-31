@@ -136,7 +136,7 @@ jobs:
           grep -q "vm.swappiness=100" /etc/sysctl.conf || printf "\nvm.swappiness=100\nvm.vfs_cache_pressure=200\nvm.page-cluster=0\nvm.min_free_kbytes=12288\n" >> /etc/sysctl.conf
           grep -q "tcp_congestion_control=bbr" /etc/sysctl.conf || printf "\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n" >> /etc/sysctl.conf
           grep -q "rmem_max=4194304" /etc/sysctl.conf || printf "\nnet.core.rmem_max=4194304\nnet.core.wmem_max=4194304\n" >> /etc/sysctl.conf
-          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\nvm.panic_on_oom=1\n" >> /etc/sysctl.conf
+          grep -q "kernel.panic=5" /etc/sysctl.conf || printf "\nkernel.panic=5\n" >> /etc/sysctl.conf  
           grep -q "nf_conntrack_max=" /etc/sysctl.conf || printf "\nnet.netfilter.nf_conntrack_max=8192\nnet.netfilter.nf_conntrack_tcp_timeout_established=3600\n" >> /etc/sysctl.conf
 
           uci add firewall redirect
@@ -500,6 +500,7 @@ jobs:
           # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
           # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
           CONFIG_PACKAGE_kmod-qca-nss-dp=y
+          CONFIG_PACKAGE_nss-firmware-ipq6018=y
           # CONFIG_PACKAGE_kmod-qca-mcs is not set
 
           EOF
@@ -518,8 +519,6 @@ jobs:
           sed -i 's/CONFIG_PACKAGE_kmod-fs-vfat=y/# CONFIG_PACKAGE_kmod-fs-vfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-exfat=y/# CONFIG_PACKAGE_kmod-fs-exfat is not set/g; s/CONFIG_PACKAGE_kmod-fs-ntfs.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_kmod-nls-.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_wpad-openssl=y/# CONFIG_PACKAGE_wpad-openssl is not set/g' .config
-
-          sed -i 's/CONFIG_PACKAGE_nss-firmware.*=y/# & is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_ath11k-firmware-ipq6018=y/# CONFIG_PACKAGE_ath11k-firmware-ipq6018 is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_uhttpd=y/# CONFIG_PACKAGE_uhttpd is not set/g; s/CONFIG_PACKAGE_uhttpd-mod-ubus=y/# CONFIG_PACKAGE_uhttpd-mod-ubus is not set/g' .config
           sed -i 's/CONFIG_PACKAGE_luci-light=y/# CONFIG_PACKAGE_luci-light is not set/g' .config
