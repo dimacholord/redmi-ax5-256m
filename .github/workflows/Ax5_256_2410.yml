@@ -61,6 +61,7 @@ jobs:
             sed -i 's/CONFIG_IPQ_MEM_PROFILE_1024=y/# CONFIG_IPQ_MEM_PROFILE_1024 is not set/g' "$cfg"
             grep -q "CONFIG_IPQ_MEM_PROFILE_256=y" "$cfg" || echo "CONFIG_IPQ_MEM_PROFILE_256=y" >> "$cfg"
           done
+          
           # В OpenWrt/LiBwrt профиль памяти ath11k задается в package/kernel/mac80211/ath.mk!
           find package/ feeds/ -name "ath.mk" -o -name "Makefile" | xargs -r grep -l "ATH11K_MEM_PROFILE" | xargs -r sed -i 's/default ATH11K_MEM_PROFILE_512M/default ATH11K_MEM_PROFILE_256M/g; s/default ATH11K_MEM_PROFILE_1G/default ATH11K_MEM_PROFILE_256M/g'
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
