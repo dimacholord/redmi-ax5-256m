@@ -73,9 +73,11 @@ jobs:
           # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
           for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "ipq6000-xiaomi*.dtsi" -o -name "ipq6000-ax5*.dts*" -o -name "ipq6000-ax1800*.dts*"); do
-            sed -i 's/qcom,ath11k-fw-memory-mode = <1>;/qcom,ath11k-fw-memory-mode = <2>;/g' "$dts"
-            sed -i '/m3_dump@/,/};/ s/status = "okay"/status = "disabled"/g; /q6_etr_dump@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+           sed -i 's/qcom,ath11k-fw-memory-mode = <1>;/qcom,ath11k-fw-memory-mode = <2>;/g' "$dts"
+           sed -i '/nss@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
+           sed -i '/nss-crypto@/,/};/ s/status = "okay"/status = "disabled"/g' "$dts"
           done
+
           
           sed -i 's/&wifi {/&\n\tqcom,ath11k-fw-memory-mode = <2>;/' target/linux/qualcommax/dts/ipq6000-ax5.dts
 
@@ -474,7 +476,6 @@ jobs:
           # CONFIG_PACKAGE_kmod-ip6tables is not set
           # CONFIG_PACKAGE_openvpn-openssl is not set
           # CONFIG_PACKAGE_luci-app-openvpn is not set
-          CONFIG_PACKAGE_kmod-qca-nss-drv=y
           # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
           # CONFIG_PACKAGE_kmod-ath11k-pci is not set
           # CONFIG_PACKAGE_kmod-mhi-bus is not set
@@ -499,8 +500,9 @@ jobs:
           # CONFIG_PACKAGE_kmod-qca-nss-drv-l2tpv2 is not set
           # CONFIG_PACKAGE_kmod-qca-nss-drv-map-t is not set
           # CONFIG_PACKAGE_kmod-qca-nss-ecm is not set
+          # CONFIG_PACKAGE_kmod-qca-nss-drv is not set
+          # CONFIG_PACKAGE_nss-firmware-ipq6018 is not set
           CONFIG_PACKAGE_kmod-qca-nss-dp=y
-          CONFIG_PACKAGE_nss-firmware-ipq6018=y
           # CONFIG_PACKAGE_kmod-qca-mcs is not set
 
           EOF
