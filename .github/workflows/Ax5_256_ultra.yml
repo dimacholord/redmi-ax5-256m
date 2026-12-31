@@ -70,7 +70,6 @@ jobs:
           find package/ feeds/ -name "ath.mk" -exec sed -i '/config ATH11K_NSS_WIFI/,/endef/ s/default y/default n/g; /select PACKAGE_kmod-nss-wifi-drv/d' {} +
 
           for kcfg in target/linux/generic/config-*; do [ -f "$kcfg" ] && echo "# CONFIG_ALLOC_SKB_PAGE_FRAG_DISABLE is not set" >> "$kcfg"; done
-          # Удаляем мертвые резервы памяти NSS (16 МБ @40000000 и 85 МБ @4ab00000) из ipq6018.dtsi и dts платы
           
           for dts in $(find target/linux/qualcommax/ -name "ipq6018*.dtsi" -o -name "ipq6000-xiaomi*.dtsi" -o -name "ipq6000-ax5*.dts*" -o -name "ipq6000-ax1800*.dts*"); do
            sed -i 's/qcom,ath11k-fw-memory-mode = <1>;/qcom,ath11k-fw-memory-mode = <2>;/g' "$dts"
